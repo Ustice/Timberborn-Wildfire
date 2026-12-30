@@ -1,4 +1,5 @@
 using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -21,6 +22,39 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Same(middle.Item1, actual.Bodies[1]);
         Assert.Same(middle.Item2, actual.InventoryDeclarations!.Bodies[1]);
         Assert.Equal([A, C], earlier.Bodies.Select(body => body.EntityId));
+    }
+
+    [Fact]
+    public void RebuiltLifecycleRequiresTheNewOwnerOrderAndItsExactDeclarations()
+    {
+        var before = ObserveBodies([Tree(A, 3), Tree(C, 5)]).CurrentWorld;
+        var rows = before.Bodies.Zip(before.InventoryDeclarations!.Bodies).ToList();
+        rows.Insert(1, (Tree(B, 4), new(B, [])));
+        var ordered = rows.ToArray();
+        var states = new TimberbornRetainedBodyObservation[ordered.Length];
+        var world = SettledFieldWorker.ReadAlongside(
+            () => TimberbornInitialWorldCapture.FromOrdered(ordered, row => row.First, row => row.Second,
+                [], [], before.Environment),
+            () =>
+            {
+                for (int i = 0; i < states.Length; i++)
+                    states[i] = new(ordered[i].Second, null, false, true, i / 4f, false, false, false);
+            });
+
+        TimberbornOwnedRestoreObservation Bind()
+        {
+            int slot = 0;
+            return new(world, (_, _) => states[slot++]);
+        }
+
+        var observed = Bind();
+        Assert.Same(states[2], observed.States[2]);
+        Assert.Equal(C, observed.States[2].EntityId);
+        states[1] = states[2];
+        Assert.Throws<InvalidOperationException>(() => Bind());
+        states[1] = new(new TimberbornBodyInventoryDeclarations(B, []), null, false, true, .25f, false, false, false);
+        Assert.Throws<InvalidOperationException>(() => Bind());
+        Assert.Equal(B, observed.States[1].EntityId);
     }
 
     [Fact]

@@ -68,8 +68,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bodies ??= ReadBodies();
         trace?.EndEnvironment();
 
-        var current = bodies.Project(environment);
-        trace?.EndCapture(current, prefix, bodies, refreshed);
         // Only admitted owners can authorize the short final check. Reading
         // an excluded remnant (even twice) says nothing about those owners.
         var match = bodies switch
@@ -78,6 +76,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             CapturedBodies { Reusable: true, MatchedCount: > 0 } when previous is not null => ProjectionMatch.Mixed,
             _ => ProjectionMatch.None
         };
+        var current = bodies is CapturedBodies rebuilt && match == ProjectionMatch.Mixed && prefix is not null
+            ? prefix.ProjectRebuild(rebuilt, environment)
+            : bodies.Project(environment);
+        trace?.EndCapture(current, prefix, bodies, refreshed);
 #if WILDFIRE_VERIFY_PROJECTION
         if ((match != ProjectionMatch.None || prefix?.Retained > 0) &&
             !current.World.SameReadings(CaptureBodies(grid, historicalIds.ToArray()).Project(environment).World))

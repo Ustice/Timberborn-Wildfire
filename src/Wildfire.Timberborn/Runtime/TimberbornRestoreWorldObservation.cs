@@ -67,18 +67,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
 
-            if (read.Mixed)
-            {
-                // A shifted or newly admitted body can match cached facts without
-                // a registry lookup. Resolve it before recording live presence.
-                if (!walk.TryResolveLifecycle(read.Projection, slot, out var reading) &&
-                    !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
-                    throw new InvalidOperationException("Body identity differs from the native registry.");
-                if (!check.MatchedAtCapture) return ReadState(check.Entity, body, declarations, check.Reason);
-                if (reading is not null) return reading;
-                if (check.Facts.Plant is { } plant) return plant.ReadState(check, declarations, BindingMatch.None);
-            }
-            else if (check.Facts.Plant is not null)
+            if (read.Mixed) return walk.RebuiltState(read.Projection, slot, declarations);
+            if (check.Facts.Plant is not null)
                 throw new InvalidOperationException("Missing plant reading from the current native walk.");
 
             if (check.Facts.Simple is { } simple) return simple.ReadState(check, declarations);

@@ -12,6 +12,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private NativeBodyAlignment? _alignment;
         private BindingChecks? _rebuildBindings;
         private int _checkedCount;
+        private TimberbornRetainedBodyObservation[]? _rebuiltStates;
 
         internal (BodyCheck[], NativeBodyOrder) OrderBodies(List<BodyCheck> checks) =>
             _previous.Order.Rebuild(checks, _bodies, _alignment, BodyCheck.CompareId);
@@ -74,34 +75,64 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
-        // A shifted owner can still be registered even when we need a new
-        // plant reading. Resolve the old slot once for both decisions.
-        internal bool TryResolveLifecycle(NativeProjection current, int index, out TimberbornRetainedBodyObservation? reading)
+        // The worker projects only immutable facts. Native lookups and plant
+        // observations stay on the caller. Both use the new Guid order, even
+        // though the evidence for a retained owner still uses its old slot.
+        internal NativeProjection ProjectRebuild(CapturedBodies rebuild, TimberbornInitialEnvironmentCapture environment)
         {
-            reading = null;
-            if (ResolvedSlot(current, index) is not int slot) return false;
-            var check = current.Bodies[index];
-            var facts = check.Facts;
-            var match = _rebuildBindings?.RebuiltLifecycle(slot, facts.Declarations) ?? BindingMatch.None;
-            if (HasStagedLifecycle(match))
+            if (!SettledFieldWorker.CanReadEntities(rebuild.Ordered.Length)) return rebuild.Project(environment);
+            _provider._environment.RequireSettled(environment.Grid);
+            var states = new TimberbornRetainedBodyObservation[rebuild.Ordered.Length];
+            var projection = SettledFieldWorker.ReadAlongside(() => rebuild.Project(environment), () =>
             {
-                reading = Plants.Find(slot, facts.Body)
-                    ?? throw new InvalidOperationException("Missing verified plant reading during rebuild.");
-                CountRebuildPair(match);
-            }
-            else if (match != BindingMatch.None)
-                reading = facts.Plant!.ReadState(check, facts.Declarations, match);
-            return true;
+                for (int i = 0; i < states.Length; i++)
+                    states[i] = ReadRebuilt(rebuild.Ordered[i], rebuild.Order.NativePositions[i]);
+            });
+            _rebuiltStates = states;
+            return projection;
         }
 
-        internal bool Resolved(NativeProjection current, int index) => ResolvedSlot(current, index).HasValue;
-
-        private int? ResolvedSlot(NativeProjection current, int index)
+        internal TimberbornRetainedBodyObservation RebuiltState(NativeProjection current, int index,
+            TimberbornBodyInventoryDeclarations declarations)
         {
-            int slot = _alignment?.ConfirmedSlot(current.Order.NativePositions[index]) ?? -1;
+            var check = current.Bodies[index];
+            if (!ReferenceEquals(check.Facts.Declarations, declarations))
+                throw new InvalidOperationException("Rebuilt inventory declarations are out of order.");
+            return _rebuiltStates?[index] ?? ReadRebuilt(check, current.Order.NativePositions[index]);
+        }
+
+        private TimberbornRetainedBodyObservation ReadRebuilt(BodyCheck check, int position)
+        {
+            var facts = check.Facts;
+            var roles = facts.Declarations;
+            int? resolved = ResolvedSlot(check, position);
+            if (resolved is null && !ReferenceEquals(_provider.RequireRetainedEntity(facts.Body.EntityId), check.Entity))
+                throw new InvalidOperationException("Body identity differs from the native registry.");
+
+            if (!check.MatchedAtCapture)
+                return _provider.ReadState(check.Entity, facts.Body, roles, check.Reason);
+
+            if (facts.Plant is { } plant)
+            {
+                if (resolved is not int slot) return plant.ReadState(check, roles, BindingMatch.None);
+                var match = _rebuildBindings?.RebuiltLifecycle(slot, roles) ?? BindingMatch.None;
+                if (!HasStagedLifecycle(match)) return plant.ReadState(check, roles, match);
+                CountRebuildPair(match);
+                return Plants.Find(slot, facts.Body)
+                    ?? throw new InvalidOperationException("Missing verified plant reading during rebuild.");
+            }
+            if (facts.Simple is { } simple) return simple.ReadState(check, roles);
+            return _provider.ReadState(check.Entity, facts.Body, roles, check.Reason);
+        }
+
+        internal bool Resolved(NativeProjection current, int index) =>
+            ResolvedSlot(current.Bodies[index], current.Order.NativePositions[index]).HasValue;
+
+        private int? ResolvedSlot(BodyCheck check, int position)
+        {
+            int slot = _alignment?.ConfirmedSlot(position) ?? -1;
             if (slot < 0) return null;
             var prior = _bodies[slot];
-            var check = current.Bodies[index];
             return ReferenceEquals(prior.Entity, check.Entity) && ReferenceEquals(prior.Facts, check.Facts)
                 ? slot : null;
         }
