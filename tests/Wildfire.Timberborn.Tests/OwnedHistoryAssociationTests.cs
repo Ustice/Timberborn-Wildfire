@@ -170,6 +170,29 @@ public sealed partial class OwnedWorldAdvancementTests
             [ground, top, stock with { LocalCoordinates = new(0, 1, 0) }], tree));
     }
 
+    [Theory]
+    [InlineData(2, 2, 3)]
+    [InlineData(1, 3, 3)]
+    [InlineData(1, 2, 4)]
+    public void FootprintChecksReadEveryAxisAfterAnEarlierMatch(int x, int y, int z)
+    {
+        TimberbornCellCoordinates origin = new(0, 0, 0), tip = new(1, 2, 3);
+        var slots = new PublishedSlots([new(origin, 1), new(tip, 2)]);
+        var cells = new PublishedRows<TimberbornCellCoordinates>([origin, tip]);
+        Assert.True(OwnedHistoryAssociation.SameFootprint(slots, cells));
+
+        var moved = new TimberbornCellCoordinates(x, y, z);
+        var changed = new PublishedSlots([slots[0], new(moved, 2)]);
+        Assert.False(OwnedHistoryAssociation.SameFootprint(changed, cells));
+
+        var coordinates = cells.ToList();
+        var view = coordinates.AsReadOnly();
+        Assert.True(OwnedHistoryAssociation.SameFootprint(slots, view));
+        coordinates[1] = moved;
+        Assert.False(OwnedHistoryAssociation.SameFootprint(slots, view));
+        Assert.True(OwnedHistoryAssociation.SameFootprint(changed, view));
+    }
+
     [Fact]
     public void RecheckingAnIndependentListSeesReorderedReplacedAndDuplicateBindings()
     {

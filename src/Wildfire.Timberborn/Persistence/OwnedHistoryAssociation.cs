@@ -138,7 +138,11 @@ internal sealed class OwnedHistoryAssociation
     internal static bool SameFootprint(IReadOnlyList<TimberbornMaterialSlotBinding> slots,
         IReadOnlyList<TimberbornCellCoordinates> footprint)
     {
-        if (MatchesInOrder(ReadRows(slots), ReadRows(footprint))) return true;
+        // This runs for every owner after a harvest. Read published rows
+        // directly on Mono, even when the other side is an independent list.
+        var bindings = slots is PublishedSlots published ? published.Rows : ReadRows(slots);
+        var cells = footprint is PublishedRows<TimberbornCellCoordinates> local ? local.Rows : ReadRows(footprint);
+        if (MatchesInOrder(bindings, cells)) return true;
 
         // Restored slots can have another order.
         return slots.Select(slot => slot.LocalCoordinates).ToHashSet().SetEquals(footprint);
@@ -153,7 +157,11 @@ internal sealed class OwnedHistoryAssociation
             slots = slots[..^1];
         if (slots.Length != footprint.Length) return false;
         for (int i = 0; i < slots.Length; i++)
-            if (slots[i].LocalCoordinates != footprint[i]) return false;
+        {
+            var cell = slots[i].LocalCoordinates;
+            ref readonly var other = ref footprint[i];
+            if (cell.X != other.X || cell.Y != other.Y || cell.Z != other.Z) return false;
+        }
         return true;
     }
 
