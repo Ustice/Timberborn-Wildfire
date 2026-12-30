@@ -157,11 +157,12 @@ public struct FireWalk
         var x = new Axis(_from.X, to.X);
         var y = new Axis(_from.Y, to.Y);
         var z = new Axis(_from.Z, to.Z);
-        bool oppositeSteps = x.Step * y.Step < 0;
-        if (_arrival is { } entry && to != _from)
+        var arrival = _arrival;
+        if (arrival is { } entry && to != _from)
         {
             _arrival = null;
-            if (oppositeSteps && !CheckCorner(entry, x.FirstCell, y.FirstCell)) return _valid = false;
+            // With opposite signs only one horizontal axis crosses on departure.
+            if (x.Step * y.Step < 0 && !CheckCorner(entry, x.FirstCell, y.FirstCell)) return _valid = false;
         }
         double length = _from.DistanceTo(to);
         while (true)
@@ -178,14 +179,15 @@ public struct FireWalk
 
             if (x.Next == next && y.Next == next)
             {
-                var corner = new CornerEntry(x.Cell, y.Cell, z.Cell, _exposure.LimitAt(exit));
+                // When both axes decrease, a climb can change floors at
+                // the waypoint before either axis crosses on departure.
+                var corner = next == 0 && arrival is { } prior && prior.X == x.Cell && prior.Y == y.Cell
+                    ? prior : new CornerEntry(x.Cell, y.Cell, z.Cell, _exposure.LimitAt(exit));
                 if (!CheckCorner(corner, x.Cell + x.Step, y.Cell + y.Step)) return _valid = false;
             }
-            // At an integer waypoint the increasing axis crosses here, but
-            // the decreasing axis crosses at the start of the next segment.
-            // Preserve the approach floor and escape allowance until we know
-            // whether the route actually continues across this corner.
-            else if (next == 1 && oppositeSteps && to.X == (int)to.X && to.Y == (int)to.Y)
+            // Remember the approach whenever a diagonal reaches a grid
+            // corner with at least one horizontal crossing still pending.
+            else if (next == 1 && x.Step != 0 && y.Step != 0 && to.X == (int)to.X && to.Y == (int)to.Y)
                 _arrival = new(x.Cell, y.Cell, z.Cell, _exposure.LimitAt(exit));
             x.Cross(next);
             y.Cross(next);

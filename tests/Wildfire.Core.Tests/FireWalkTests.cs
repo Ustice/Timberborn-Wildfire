@@ -158,19 +158,31 @@ public class FireWalkTests
     }
 
     [Theory]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
-    [InlineData(3, false)]
-    public void SplitClimbUsesTheApproachFloorForSmoke(int smokeHeight, bool blocked)
+    [InlineData(2.5, 3.5, 1, true)]
+    [InlineData(2.5, 3.5, 2, true)]
+    [InlineData(2.5, 3.5, 3, false)]
+    [InlineData(3.5, 2.5, 1, true)]
+    [InlineData(3.5, 2.5, 2, true)]
+    [InlineData(3.5, 2.5, 3, false)]
+    public void SplitClimbUsesTheApproachFloorForSmoke(double fromX, double toX, int smokeHeight, bool blocked)
     {
-        _gas[Grid.ToIndex(2, 2, smokeHeight)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
-        WalkPoint start = new(2.5, 3.5, 1.5), end = new(3.5, 2.5, 2.5);
+        _gas[Grid.ToIndex((int)fromX, 2, smokeHeight)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+        WalkPoint start = new(fromX, 3.5, 1.5), end = new(toX, 2.5, 2.5);
         var direct = FireWalk.ForIdleRetreat(Field, start);
         var split = FireWalk.ForIdleRetreat(Field, start);
         Assert.True(split.Advance(new(3, 3, 2)));
         Assert.Equal(!blocked, direct.Advance(end));
         Assert.Equal(!blocked, split.Advance(end));
         Assert.Equal(direct.Obstruction, split.Obstruction);
+    }
+
+    [Fact]
+    public void TheClimbStillChecksTheWaypointItself()
+    {
+        Ignite(3, 3, 3);
+        var walk = new FireWalk(Field, new(3.5, 3.5, 1.5), false);
+        Assert.False(walk.Advance(new(3, 3, 2)));
+        Assert.Equal(new WalkPoint(3.5, 3.5, 2), walk.Obstruction);
     }
 
     [Fact]
