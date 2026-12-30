@@ -62,15 +62,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var compute = Simulator as TimberbornComputeFireSimulator;
         var nativePlan = guarded && compute is not null &&
             _effects.Bodies is TimberbornOwnedBodyLiveness;
-        var flood = inputs?.Changes;
-        var moisture = nativePlan && flood is not null && Environment.ProcessorCount > 1
-            ? new TimberbornFloodContact(simulation) : null;
+        var exchange = nativePlan && inputs is { } step && Environment.ProcessorCount > 1
+            ? new TimberbornFloodContact(simulation, step.WorkedSoil) : null;
         // Repeated changes to existing owners would invalidate each preview.
         // A rising river or a growing tree can change previously unowned cells
         // for many steps without affecting wetting or drying of existing fuel.
-        var preview = moisture is not null && _nativeLayout is { } priorLayout &&
+        var preview = exchange is not null && _nativeLayout is { } priorLayout &&
             TimberbornFloodContact.ShouldPrepareAfter(priorLayout.World.Handoff) &&
-            SettledFieldWorker.CanReadEntities(priorLayout.Capture.Bodies.Count) ? moisture : null;
+            SettledFieldWorker.CanReadEntities(priorLayout.Capture.Bodies.Count) ? exchange : null;
         var read = capture(simulation.Grid, association.Ids, preview) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
         MarkStage("capture");
@@ -115,13 +114,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
         // No resource callback, GPU submission or world write occurs until after Finish.
         var environment = observation.Current.CurrentWorld.Environment;
-#if WILDFIRE_OBSERVE_CHANGES
-        var observedFlood = flood;
-#endif
-        if (finishMatched is not null && flood is not null && moisture is not null)
+        List<FireSimSoilChange>? soil = null;
+        var remaining = inputs;
+        if (finishMatched is not null && exchange is not null && inputs is { } concurrent)
         {
-            moisture.AppendValidated(flood, environment, prepared.Handoff, finishMatched);
-            flood = null; // Already planned for this dispatch.
+            soil = exchange.AppendValidated(concurrent.Changes, environment, prepared.Handoff, finishMatched);
+            remaining = null;
         }
         else
             (finishMatched ?? read.ValidateUnchanged)();
@@ -132,12 +130,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
             else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         }
-        if (flood is not null)
-            TimberbornFloodContact.Append(flood, environment, simulation, prepared.Handoff);
+        if (remaining is { } serial)
+        {
+            TimberbornFloodContact.Append(serial.Changes, environment, simulation, prepared.Handoff);
+            if (nativePlan) soil = environment.SoilChanges(simulation, serial);
+        }
 #if WILDFIRE_OBSERVE_CHANGES
-        if (observedFlood is not null && capture.Target is TimberbornInitialWorldProjectionProvider provider)
+        if (inputs is { } observed && capture.Target is TimberbornInitialWorldProjectionProvider provider)
             provider.WaterProbe.Compare(environment, simulation, prepared.Handoff, Registry.Baseline,
-                prepared.Registry.Baseline, observedFlood);
+                prepared.Registry.Baseline, observed.Changes.Where(c => !c.WritesAsh()).ToList());
 #endif
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
@@ -153,8 +154,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             compute.BaselineScan.ExpectHandoff(sequence, prepared.Registry, batch);
         trace?.Publish(simulation, prepared, updates);
         // Keep transient soil inputs out of the reusable layout and save-only plans.
-        return nativePlan && inputs is { } step && environment.SoilChanges(simulation, step) is { } soil
-            ? prepared with { SoilChanges = soil } : prepared;
+        return soil is null ? prepared : prepared with { SoilChanges = soil };
     }
 
     private MaterialLayoutChange CompareNativeLayout(TimberbornOwnedRestoreObservation current,

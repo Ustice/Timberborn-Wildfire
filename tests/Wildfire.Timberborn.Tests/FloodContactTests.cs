@@ -79,7 +79,7 @@ public sealed class FloodContactTests
         var growth = new FireSimMaterialHandoffBatch(1, [
             FireSimMaterialHandoffRequest.Fresh(2, default, new(1, 2), tree),
             FireSimMaterialHandoffRequest.Fresh(3, default, new(2, 2), tree)]);
-        var plan = new TimberbornFloodContact(sim);
+        var plan = new TimberbornFloodContact(sim, []);
         plan.Prepare(field);
         List<FireSimChange> actual = [];
         Assert.True(TimberbornFloodContact.ShouldPrepareAfter(growth));
@@ -95,7 +95,7 @@ public sealed class FloodContactTests
     {
         var field = new TimberbornInitialEnvironmentCapture(new(1, 1, 1), [], [], []);
         var sim = Snapshot(field.Grid, [PackedCell.SetWater(Fuel, 2)], [1]);
-        var plan = new TimberbornFloodContact(sim);
+        var plan = new TimberbornFloodContact(sim, []);
         plan.Prepare(field);
         var removal = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(0, new(1, 1), false)]);
         List<FireSimChange> changes = [];
@@ -125,7 +125,7 @@ public sealed class FloodContactTests
             FireSimMaterialHandoffRequest.Remove(7, new(8, 1), false),
             FireSimMaterialHandoffRequest.RestoreCaptured(4, default, new(8, 1), 7),
             FireSimMaterialHandoffRequest.Remove(48, new(49, 1), false)]);
-        var plan = new TimberbornFloodContact(sim);
+        var plan = new TimberbornFloodContact(sim, []);
         plan.Prepare(field);
         List<FireSimChange> changes = [new(7, AddWater: 1)];
         plan.AppendValidated(changes, field, moves, () => Assert.Single(changes));
@@ -154,6 +154,36 @@ public sealed class FloodContactTests
         public float SoilMoistureAt(int cell) => Soil[cell];
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ValidatedExchangeUsesOneFieldForFloodingSoilAndLooseAsh(bool replaceField)
+    {
+        var grid = new FireGrid(8, 1, 24);
+        var samples = Enumerable.Range(8, 4).Select(i => new TimberbornSurfaceSoilSample(i, 0, .44f, false, true));
+        var bank = new TimberbornInitialEnvironmentCapture(grid, Enumerable.Range(0, 8), samples,
+            [new(3, 0, 1, 24, 1, 0, 0)]);
+        var clean = bank.RefreshFields(samples.Select(s => s with { Contamination = 0, IsContaminated = false }),
+            [new(3, 0, 1, 24, 0, 0, 0)]);
+        var sim = Snapshot(grid, new ushort[grid.CellCount], new uint[grid.CellCount])
+            with { Tick = 2, PendingChanges = [new(10, SetAsh: 0)] };
+        sim.Cells[11] = Fuel;
+        sim.TargetIds[11] = 1;
+        Array.Fill(sim.TransportFields, (WildfireTransportFieldState.Empty with { Ash = 2 }).Pack(), 8, 4);
+
+        // Four piles on the same slice. One loose, one worked, one claimed and one submerged.
+        var plan = new TimberbornFloodContact(sim, [9]);
+        List<FireSimChange> changes = [];
+        plan.Prepare(bank);
+        Assert.Throws<InvalidOperationException>(() => plan.AppendValidated(changes, bank, null,
+            () => throw new InvalidOperationException("Native field changed")));
+        Assert.Empty(changes);
+        plan.Prepare(replaceField ? clean : bank);
+        var soil = plan.AppendValidated(changes, bank, null, () => Assert.Empty(changes));
+        Assert.Equal([new FireSimChange(11, SetWater: 3), new FireSimChange(8, SetAshContamination: 4)], changes);
+        Assert.Equal(Enumerable.Range(8, 4).Select(i => new FireSimSoilChange(i, 4)), soil);
+    }
+
     [Fact]
     public void FailedNativeValidationDiscardsWaterPlan()
     {
@@ -161,10 +191,10 @@ public sealed class FloodContactTests
         var sim = Snapshot(capture.Grid, [Fuel], [1]);
         List<FireSimChange> changes = [];
         Assert.Throws<InvalidOperationException>(() =>
-            new TimberbornFloodContact(sim).AppendValidated(changes, capture, null,
+            new TimberbornFloodContact(sim, []).AppendValidated(changes, capture, null,
                 () => throw new InvalidOperationException("Terrain changed")));
         Assert.Empty(changes);
-        new TimberbornFloodContact(sim).AppendValidated(changes, capture, null, () => { });
+        new TimberbornFloodContact(sim, []).AppendValidated(changes, capture, null, () => { });
         Assert.Equal(new FireSimChange(0, SetWater: 3), Assert.Single(changes));
     }
 
@@ -173,7 +203,7 @@ public sealed class FloodContactTests
     {
         var wet = new TimberbornInitialEnvironmentCapture(new(1, 1, 1), [], [], [new(0, 0, 0, 1, 1, 0, 0)]);
         var dry = wet.RefreshFields([], [new(0, 0, 0, 1, 0, 0, 0)]);
-        var plan = new TimberbornFloodContact(Snapshot(wet.Grid, [Fuel], [1]));
+        var plan = new TimberbornFloodContact(Snapshot(wet.Grid, [Fuel], [1]), []);
         List<FireSimChange> changes = [];
         plan.Prepare(wet);
         Assert.Throws<InvalidOperationException>(() => plan.AppendValidated(changes, wet, null,
@@ -213,7 +243,7 @@ public sealed class FloodContactTests
         var concurrent = new List<FireSimChange>();
         int caller = Environment.CurrentManagedThreadId;
         int checks = 0;
-        var plan = new TimberbornFloodContact(sim);
+        var plan = new TimberbornFloodContact(sim, []);
         plan.Prepare(capture);
         plan.AppendValidated(concurrent, capture, handoff, () =>
         {
