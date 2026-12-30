@@ -117,6 +117,7 @@ public sealed class TimberbornOwnedConsequenceSnapshot
 
     public IReadOnlyList<OwnedConsequenceOwner> Owners { get; }
     internal ReadOnlySpan<OwnedConsequenceOwner> OwnerRows => _owners;
+    internal ReadOnlySpan<OwnedNaturalProgress> NaturalRows => _natural;
 
     // Handoff planning visits the entire history, including retired owners.
     // Walk the immutable rows directly without exposing the backing array.

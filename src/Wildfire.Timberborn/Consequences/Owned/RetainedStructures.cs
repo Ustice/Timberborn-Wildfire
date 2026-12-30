@@ -21,12 +21,14 @@ internal sealed class RetainedStructures
     {
         // Count on rebuild so a forest does not reserve a slot per tree.
         // Both passes read the same immutable history in Guid order.
+        if (!PublishedRows<OwnedConsequenceOwner>.TryRead(owners, out var rows))
+            rows = owners.ToArray();
         int count = 0;
-        foreach (var owner in owners)
+        foreach (var owner in rows)
             if (Included(owner)) count++;
         _entries = new Entry[count];
         int index = 0;
-        foreach (var owner in owners)
+        foreach (var owner in rows)
             if (Included(owner)) _entries[index++] = new(owner, registry.TargetIdFor(owner.EntityId));
 
         static bool Included(OwnedConsequenceOwner owner) => owner.Retention == OwnedBodyRetention.RetainedBody &&

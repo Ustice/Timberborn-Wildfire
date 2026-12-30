@@ -93,13 +93,17 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         consumer._origins.Restore(history, effects.Bodies);
         // The snapshot sorts both sets by Guid and requires one progress row
         // for every natural owner, including retired ones.
+        bool needsNormalization = false;
+        var rows = history.NaturalRows;
         int natural = 0;
-        foreach (var owner in history.Owners)
+        foreach (var owner in history.OwnerRows)
         {
             if (owner.Family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)) continue;
-            var progress = history.Natural[natural++];
+            var progress = rows[natural++];
             if (progress.EntityId != owner.EntityId)
                 throw new InvalidOperationException("Natural history is out of owner order.");
+            if (progress.LeftoverRequestSatisfied && progress.DesiredPresentation != OwnedCharredPresentation.BurnedLeftover)
+                needsNormalization = true;
             if (owner.Family == NativeBurnTargetFamily.Tree) consumer._trees.RestoreProgress(owner, progress);
             else consumer._crops.RestoreProgress(owner, progress);
         }
@@ -107,8 +111,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         consumer._nativeDefinitions = history.NativeDefinitions;
         // Older presentations can normalize to BurnedLeftover during restore.
         // In that case obtain the normalized progress from the sinks first.
-        if (!history.Natural.Any(p => p.LeftoverRequestSatisfied &&
-                p.DesiredPresentation != OwnedCharredPresentation.BurnedLeftover))
+        if (!needsNormalization)
             consumer._planningHistory = history;
         return consumer;
     }

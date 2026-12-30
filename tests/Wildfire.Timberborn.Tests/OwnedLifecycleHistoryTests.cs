@@ -111,6 +111,32 @@ public sealed class OwnedLifecycleHistoryTests
         Assert.Throws<InvalidOperationException>(() => fixture.Guard.CaptureAtRest(consumer.CopyHistoryForLifecycleDuringCapture));
     }
 
+    [Theory]
+    [InlineData(0, OwnedCharredPresentation.None)]
+    [InlineData(1, OwnedCharredPresentation.BurnedBody)]
+    [InlineData(1, OwnedCharredPresentation.BurnedLeftover)]
+    public void RestoredPlansNormalizeOnlyOlderLeftoverPresentations(int index, OwnedCharredPresentation presentation)
+    {
+        var f = new F();
+        var original = f.Consumer.CaptureHistory();
+        var id = f.Registrations[index].EntityId;
+        var natural = original.Natural.Select(p => p.EntityId == id
+            ? new OwnedNaturalProgress(id, 1, true, true, true, presentation) : p);
+        var history = new TimberbornOwnedConsequenceSnapshot(original.Owners, natural, [], original.NativeDefinitions);
+        var restored = f.Guard.CaptureAtRest(() => TimberbornOwnedDeltaConsumer.CreateFromHistory(
+            f.Registry, f.Damage, f.Effects, f.Guard, history));
+        var plan = f.Guard.CaptureAtRest(restored.CopyStagedHistoryDuringCapture);
+
+        if (presentation == OwnedCharredPresentation.BurnedLeftover) Assert.Same(history, plan);
+        else Assert.NotSame(history, plan);
+        var progress = plan.Natural.Single(p => p.EntityId == id);
+        Assert.Equal(OwnedCharredPresentation.BurnedLeftover, progress.DesiredPresentation);
+        Assert.Equal(1, progress.AppliedYieldLoss);
+        Assert.True(progress.DryRequestSatisfied && progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied);
+        Assert.Equal(presentation, history.Natural.Single(p => p.EntityId == id).DesiredPresentation);
+        Assert.Equivalent(restored.CaptureHistory(), plan, strict: true);
+    }
+
     [Fact]
     public void StagedHistoryAlwaysChecksPresenceEvenOnAnExactAccountingMatch()
     {
