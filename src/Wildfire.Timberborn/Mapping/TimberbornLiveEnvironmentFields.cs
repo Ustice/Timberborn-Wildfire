@@ -42,12 +42,12 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             _values = values;
         }
 
-        internal TimberbornSurfaceSoilSample AtNativeIndex(int index) => this[_slots![index]];
+        internal TimberbornSurfaceSoilSample AtNativeIndex(int index) => this[_slots[index]];
 
         internal SoilField? Refresh(List<(int Cell, int Index)> surfaces, ISoilMoistureService moisture,
             ISoilContaminationService contamination)
         {
-            if (_slots is null || _slots.Length != surfaces.Count) return null;
+            if (_slots.Length != surfaces.Count) return null;
             var values = new NativeFieldValues(_values);
             for (int i = 0; i < values.Length; i++)
             {

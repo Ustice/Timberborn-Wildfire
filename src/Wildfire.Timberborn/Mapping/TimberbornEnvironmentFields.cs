@@ -26,15 +26,16 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     private sealed partial class SoilField : Field<TimberbornSurfaceSoilSample>
     {
         private readonly int[] _cells;
-        private readonly int[]? _slots;
+        private readonly int[] _slots;
         private readonly NativeFieldValues _values;
 
         internal SoilField(CapturedTerrain terrain, IEnumerable<TimberbornSurfaceSoilSample> samples, SoilField? previous)
         {
-            var rows = samples as List<TimberbornSurfaceSoilSample>;
-            if (rows != null && previous?._slots is { } slots && rows.Count == slots.Length)
+            var rows = samples as List<TimberbornSurfaceSoilSample> ?? samples.ToList();
+            _values = new(rows.Count);
+            if (previous is not null && rows.Count == previous.Count)
             {
-                _values = new(rows.Count);
+                var slots = previous._slots;
                 int i = 0;
                 for (; i < rows.Count; i++)
                 {
@@ -53,27 +54,23 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
             var grid = terrain.Grid;
             int stride = grid.Width * grid.Height;
-            var sorted = NativeFieldOrder.Soil(grid, samples, out _slots);
-            _cells = new int[sorted.Length];
-            _values ??= new(sorted.Length);
-            for (int i = 0; i < sorted.Length; i++)
+            _slots = NativeFieldOrder.SoilSlots(grid, rows);
+            _cells = new int[rows.Count];
+            for (int i = 0; i < rows.Count; i++)
             {
-                int cell = sorted[i].CellIndex;
+                var row = rows[i];
+                int cell = row.CellIndex;
                 grid.FromIndex(cell);
-                if (i > 0 && cell == _cells[i - 1]) throw new ArgumentException("Duplicate native surface identity.");
                 if (terrain.OwnedDomain is { } domain && cell / stride > domain.TerrainGrid.Depth)
                     throw new ArgumentException("Native surface geometry exceeds its captured terrain domain.");
                 if (terrain.Contains(cell) || cell < stride || !terrain.Contains(cell - stride))
                     throw new ArgumentException($"Invalid surface at {grid.FromIndex(cell)}.");
-                _cells[i] = cell;
-                Read(i, sorted[i]);
+                int slot = _slots[i];
+                _cells[slot] = cell;
+                Read(slot, row);
             }
-
-            // The native tile walk interleaves heights. Cache its permutation
-            // only for repeatable list input. Never re-enumerate a stream.
-            if (rows == null || _slots is not null) return;
-            _slots = new int[rows.Count];
-            for (int i = 0; i < rows.Count; i++) _slots[i] = Array.BinarySearch(_cells, rows[i].CellIndex);
+            for (int i = 1; i < _cells.Length; i++)
+                if (_cells[i] == _cells[i - 1]) throw new ArgumentException("Duplicate native surface identity.");
         }
 
         private void Read(int slot, TimberbornSurfaceSoilSample row)
@@ -131,9 +128,9 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             }
 
             var sorted = NativeFieldOrder.Water(samples);
-            _sites = new Site[sorted.Length];
-            _values ??= new(sorted.Length);
-            for (int i = 0; i < sorted.Length; i++)
+            _sites = new Site[sorted.Count];
+            _values ??= new(sorted.Count);
+            for (int i = 0; i < sorted.Count; i++)
             {
                 var row = sorted[i];
                 if (row.X < 0 || row.X >= grid.Width || row.Y < 0 || row.Y >= grid.Height ||

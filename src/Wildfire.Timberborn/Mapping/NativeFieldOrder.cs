@@ -87,59 +87,59 @@ internal static class NativeFieldOrder
                 ? copy[left--] : tail[right--];
     }
 
-    internal static TimberbornSurfaceSoilSample[] Soil(FireGrid grid, IEnumerable<TimberbornSurfaceSoilSample> samples,
-        out int[]? slots)
+    // Only the destination of each surface is needed. Scatter the readings
+    // directly into the capture, without sorting a second map of samples.
+    internal static int[] SoilSlots(FireGrid grid, List<TimberbornSurfaceSoilSample> rows)
     {
-        slots = null;
-        if (samples is not List<TimberbornSurfaceSoilSample> rows || rows.Count < grid.Depth)
-            return samples.OrderBy(sample => sample.CellIndex).ToArray();
+        if (rows.Count < grid.Depth) return SortByCell(rows);
 
         int area = grid.Width * grid.Height;
-        var offsets = new int[grid.Depth];
+        var layers = new (int Last, int Offset)[grid.Depth];
         foreach (var sample in rows)
         {
-            if ((uint)sample.CellIndex >= (uint)grid.CellCount)
+            int cell = sample.CellIndex;
+            if ((uint)cell >= (uint)grid.CellCount)
                 throw new ArgumentOutOfRangeException(nameof(sample.CellIndex));
-            offsets[sample.CellIndex / area]++;
+            ref var layer = ref layers[cell / area];
+            if (cell < layer.Last) return SortByCell(rows);
+            layer.Last = cell;
+            layer.Offset++;
         }
         int sum = 0;
-        for (int z = 0; z < offsets.Length; z++)
+        for (int z = 0; z < layers.Length; z++)
         {
-            int count = offsets[z];
-            offsets[z] = sum;
+            int count = layers[z].Offset;
+            layers[z].Offset = sum;
             sum += count;
         }
-        var result = new TimberbornSurfaceSoilSample[rows.Count];
-        // The scatter already knows where each native surface belongs.
-        // Keep this permutation instead of looking up every row again.
-        slots = new int[rows.Count];
+        var slots = new int[rows.Count];
         for (int i = 0; i < rows.Count; i++)
-        {
-            var sample = rows[i];
-            int slot = offsets[sample.CellIndex / area]++;
-            slots[i] = slot;
-            result[slot] = sample;
-        }
-        for (int i = 1; i < result.Length; i++)
-            if (result[i - 1].CellIndex > result[i].CellIndex)
-            {
-                slots = null;
-                Array.Sort(result, static (a, b) => a.CellIndex.CompareTo(b.CellIndex));
-                break;
-            }
-        return result;
+            slots[i] = layers[rows[i].CellIndex / area].Offset++;
+        return slots;
     }
 
-    internal static TimberbornWaterColumnSample[] Water(IEnumerable<TimberbornWaterColumnSample> columns)
+    private static int[] SortByCell(List<TimberbornSurfaceSoilSample> rows)
     {
-        var result = columns.ToArray();
-        for (int i = 1; i < result.Length; i++)
-            if (Compare(result[i - 1], result[i]) > 0)
-            {
-                Array.Sort(result, Compare);
-                break;
-            }
-        return result;
+        var slots = new int[rows.Count];
+        int slot = 0;
+        foreach (int index in Enumerable.Range(0, rows.Count).OrderBy(i => rows[i].CellIndex))
+            slots[index] = slot++;
+        return slots;
+    }
+
+    // Borrow an ordered native list for one synchronous read. Never sort
+    // the caller's buffer or retain it in a snapshot.
+    internal static List<TimberbornWaterColumnSample> Water(IEnumerable<TimberbornWaterColumnSample> columns)
+    {
+        var rows = columns as List<TimberbornWaterColumnSample> ?? columns.ToList();
+        for (int i = 1; i < rows.Count; i++)
+        {
+            if (Compare(rows[i - 1], rows[i]) <= 0) continue;
+            if (ReferenceEquals(rows, columns)) rows = new(rows);
+            rows.Sort(Compare);
+            break;
+        }
+        return rows;
     }
 
     private static int Compare(TimberbornWaterColumnSample a, TimberbornWaterColumnSample b)

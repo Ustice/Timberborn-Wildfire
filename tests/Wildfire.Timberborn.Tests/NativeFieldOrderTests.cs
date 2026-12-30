@@ -151,6 +151,56 @@ public sealed class NativeFieldOrderTests
         Assert.Throws<ArgumentException>(() => TerrainColumnBits.Expand(grid, words).ToArray());
     }
 
+    [Fact]
+    public void FullNativeCaptureKeepsOnlyTheFinalSiteAndValueArrays()
+    {
+        var domain = new TimberbornWorldDomain(new(128, 128, 33), new(128, 128, 23));
+        const int count = 128 * 128;
+        var solid = new List<uint>();
+        var soil = new List<TimberbornSurfaceSoilSample>();
+        var water = new List<TimberbornWaterColumnSample>();
+        for (int tile = 0; tile < count; tile++)
+        {
+            int z = 1 + tile % 5;
+            solid.Add((1u << z) - 1);
+            soil.Add(new(tile + z * count, .5f, 0, true, false));
+            water.Add(new(tile % 128, tile / 128, z, 255, 1, 0, 0));
+        }
+        TimberbornInitialEnvironmentCapture.FromColumns(domain, solid, soil, water);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var capture = TimberbornInitialEnvironmentCapture.FromColumns(domain, solid, soil, water);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        // One solid word, soil cell/slot/moisture and water x/y/floor/ceiling/depth.
+        Assert.True(bytes < count * 9L * sizeof(int) + 32768, $"Full capture allocated {bytes} bytes");
+        Assert.Equal(soil, capture.NativeSoilOrder);
+        Assert.Equal(water, capture.WaterColumns);
+    }
+
+    [Fact]
+    public void SinglePassInputsKeepOriginalSoilOrderAndCanonicalReadings()
+    {
+        var grid = new FireGrid(3, 1, 5);
+        List<TimberbornSurfaceSoilSample> soil =
+            [new(9, 3, 0, true, false), new(5, 2, 0, true, false), new(3, 1, 0, true, false)];
+        List<TimberbornWaterColumnSample> water =
+            [new(2, 0, 1, 5, .2f, 0, 0), new(0, 0, 3, 5, .3f, 0, 0), new(0, 0, 1, 2, .4f, 0, 0)];
+        var capture = new TimberbornInitialEnvironmentCapture(grid, [0, 2, 6], Once(soil), Once(water));
+        Assert.Equal(soil, capture.NativeSoilOrder);
+        Assert.Equal(soil.OrderBy(row => row.CellIndex), capture.SoilSurfaces);
+        Assert.Equal(water.OrderBy(row => row.X).ThenBy(row => row.Floor), capture.WaterColumns);
+
+        static IEnumerable<T> Once<T>(List<T> rows)
+        {
+            var queue = new Queue<T>(rows);
+            return Read();
+            IEnumerable<T> Read()
+            {
+                Assert.NotEmpty(queue);
+                while (queue.TryDequeue(out var item)) yield return item;
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -174,12 +224,17 @@ public sealed class NativeFieldOrderTests
             rows.Reverse();
             water.Reverse();
         }
+        var soilOrder = rows.ToArray();
+        var waterOrder = water.ToArray();
         var expectedSoil = rows.OrderBy(r => r.CellIndex).ToArray();
         var expectedWater = water.OrderBy(c => c.Y).ThenBy(c => c.X).ThenBy(c => c.Floor).ToArray();
         var original = new TimberbornInitialEnvironmentCapture(grid, solids, rows, water);
         var refreshed = original.RefreshFields(rows, water);
+        Assert.Equal(soilOrder, rows);
+        Assert.Equal(waterOrder, water);
         rows[0] = default;
         water[0] = default;
+        Assert.Equal(soilOrder, refreshed.NativeSoilOrder);
         Assert.Equal(expectedSoil, refreshed.SoilSurfaces);
         Assert.Equal(expectedWater, refreshed.WaterColumns);
         Assert.True(original.SameReadings(refreshed));
