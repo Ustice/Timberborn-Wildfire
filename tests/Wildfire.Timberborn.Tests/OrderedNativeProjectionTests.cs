@@ -40,4 +40,29 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Throws<ArgumentException>(() => TimberbornInitialWorldCapture.FromOrdered(new[] { first },
             row => row.Item1, row => row.Item2, [new(A, "Pine", TimberbornInitialCaptureExclusion.Deleted)], [], environment));
     }
+
+    [Fact]
+    public void IndependentCaptureRejectsDuplicateOwnersAfterSorting()
+    {
+        var environment = ObserveBodies([Tree(A, 3)]).CurrentWorld.Environment;
+        Assert.Throws<ArgumentException>(() => new TimberbornInitialWorldCapture(Grid,
+            [Tree(C, 5), Tree(A, 3), Tree(C, 4)], [], [], environment));
+    }
+
+    [Fact]
+    public void WaterCannotShareAnOwnerWithAnotherSourceAnExclusionOrMaterial()
+    {
+        var world = ObserveBodies([Tree(A, 3)]).CurrentWorld;
+        var rows = world.Bodies.Zip(world.InventoryDeclarations!.Bodies).ToArray();
+        var source = new TimberbornInitialWaterSource(B, "WaterSource", false, [new(new(0, 0, 0), 0)]);
+        var excluded = new TimberbornInitialExcludedEntity(B, "Pine", TimberbornInitialCaptureExclusion.Deleted);
+        var conflict = new TimberbornInitialWaterSource(A, "WaterSource", false, source.Footprint);
+        TimberbornInitialWorldCapture Read(TimberbornInitialExcludedEntity[] omissions, params TimberbornInitialWaterSource[] water)
+            => TimberbornInitialWorldCapture.FromOrdered(rows, r => r.First, r => r.Second, omissions, water, world.Environment);
+
+        Assert.Same(source, Assert.Single(Read([], source).WaterSources));
+        Assert.Throws<ArgumentException>(() => Read([], source, source));
+        Assert.Throws<ArgumentException>(() => Read([excluded], source));
+        Assert.Throws<ArgumentException>(() => Read([], conflict));
+    }
 }

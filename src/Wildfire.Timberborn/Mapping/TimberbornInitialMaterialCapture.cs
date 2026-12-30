@@ -405,9 +405,7 @@ public sealed class TimberbornInitialWorldCapture
         InventoryDeclarations = declarations;
         var omitted = NativeFieldOrder.ByIdentity(excluded, static entity => entity.EntityId);
         var water = NativeFieldOrder.ByIdentity(waterSources, static source => source.EntityId);
-        // Only the much smaller exclusion and source sets need a cross-list
-        // index. Duplicate physical owners are adjacent in the sorted array.
-        var reserved = new HashSet<Guid>();
+        var reserved = new HashSet<Guid>(omitted.Length + water.Length);
         foreach (var item in omitted)
             if (!reserved.Add(item.EntityId)) throw Duplicate();
         foreach (var source in water)
@@ -419,10 +417,12 @@ public sealed class TimberbornInitialWorldCapture
         for (int i = 0; i < bodies.Count; i++)
         {
             var body = bodies[i];
+            // Matching the strictly ordered declarations proves uniqueness.
+            // Independent captures have sorted bodies but no declarations.
+            if (declarations is null && i > 0 && bodies[i - 1].EntityId == body.EntityId) throw Duplicate();
             if (declarations is not null && roles[i].EntityId != body.EntityId)
                 throw new ArgumentException("Native declarations and bodies must have the same owners in the same order.");
-            if ((i > 0 && bodies[i - 1].EntityId == body.EntityId) || reserved.Contains(body.EntityId))
-                throw Duplicate();
+            if (reserved.Contains(body.EntityId)) throw Duplicate();
             CheckCell(body.CapturedSlots.HighestCellIndex);
         }
         static ArgumentException Duplicate() => new("Native snapshot contains duplicate entity identities.");
