@@ -267,74 +267,6 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         return stacks.OrderBy(static stack => stack.ResourceId, StringComparer.Ordinal).ThenBy(static stack => stack.Amount);
     }
 
-    public TimberbornBurnDamageApplySummary ApplyDamage(
-        uint tick,
-        IReadOnlyList<TimberbornFireCellDeltaDecision> decisions)
-    {
-        if (decisions is null)
-        {
-            throw new ArgumentNullException(nameof(decisions));
-        }
-
-        TimberbornBurnDamageCellHit[] candidateHits = decisions
-            .Select(CreateHit)
-            .Where(static hit => hit.DamageUnits > 0)
-            .ToArray();
-        TimberbornBurnDamageCellHit[] resolvedHits = candidateHits
-            .Where(hit => TargetKeyByCellIndex.ContainsKey(hit.CellIndex))
-            .Select(hit => hit with { TargetKey = TargetKeyByCellIndex[hit.CellIndex] })
-            .ToArray();
-        // Legacy cell-routed reports lack durable slot provenance. Retain their historical per-cell
-        // maximum policy explicitly; complete owned batches use ordered transition normalization.
-        var distinct = resolvedHits.GroupBy(hit => (hit.TargetKey, hit.CellIndex))
-            .Select(group => group.OrderByDescending(hit => hit.DamageUnits).ThenByDescending(hit => hit.Heat).First()).ToArray();
-        return ApplyHits(tick, decisions.Count, candidateHits.Length, resolvedHits.Length, distinct,
-            resolvedHits.Length - distinct.Length);
-    }
-
-    /// <summary>Applies preflighted original-owner decisions. Never resolves a current cell occupant.</summary>
-    internal TimberbornBurnDamageApplySummary ApplyOwnedDamage(
-        uint tick, IReadOnlyList<TimberbornOwnedBurnDecision> decisions, int replaySuppressedCount)
-    {
-        var hits = decisions.Select(item => CreateHit(item.Decision) with { TargetKey = item.TargetKey })
-            .Where(hit => hit.DamageUnits > 0).ToArray();
-        if (hits.Any(hit => !_states.ContainsKey(hit.TargetKey)))
-            throw new InvalidOperationException("An owned burn registration disappeared after batch preflight.");
-        return ApplyHits(tick, decisions.Count + replaySuppressedCount, hits.Length, hits.Length, hits, replaySuppressedCount);
-    }
-
-    private TimberbornBurnDamageApplySummary ApplyHits(uint tick, int consideredCount, int candidateCount,
-        int resolvedCount, TimberbornBurnDamageCellHit[] contributions, int replaySuppressedCount)
-    {
-        TimberbornBurnDamageAppliedEvent[] appliedEvents = contributions
-            .GroupBy(static hit => hit.TargetKey)
-            .Select(static group =>
-            {
-                var representative = group.OrderByDescending(hit => hit.DamageUnits)
-                    .ThenByDescending(hit => hit.Heat).ThenBy(hit => hit.CellIndex).First();
-                // Only the body's capacity can be spent; saturate before converting the sum.
-                return representative with { DamageUnits = (int)Math.Min(int.MaxValue, group.Sum(hit => (long)hit.DamageUnits)) };
-            })
-            .Select(hit => ApplyResolvedHit(tick, hit))
-            .Where(static appliedEvent => appliedEvent.DamageApplied > 0)
-            .ToArray();
-        _lastAppliedEventsByTargetKey = appliedEvents.ToDictionary(static appliedEvent => appliedEvent.TargetKey);
-
-        LastApplySummary = new TimberbornBurnDamageApplySummary(
-            Tick: tick,
-            ConsideredCellCount: consideredCount,
-            DamageCandidateCellCount: candidateCount,
-            ResolvedTargetCellCount: resolvedCount,
-            UnresolvedCellCount: candidateCount - resolvedCount,
-            DuplicateCellSuppressedCount: replaySuppressedCount,
-            DamageAppliedTargetCount: appliedEvents.Length,
-            TotalDamageApplied: appliedEvents.Sum(static appliedEvent => appliedEvent.DamageApplied),
-            PersistenceWriteCount: appliedEvents.Length);
-        _logSink.Info(LastApplySummary.ToLogToken());
-
-        return LastApplySummary;
-    }
-
     public IReadOnlyList<TimberbornBurnDamageStateSnapshot> CaptureState()
     {
         return _states.Values
@@ -416,54 +348,6 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             descriptor);
     }
 
-    private TimberbornBurnDamageAppliedEvent ApplyResolvedHit(uint tick, TimberbornBurnDamageCellHit hit)
-    {
-        if (!_states.TryGetValue(hit.TargetKey, out TimberbornBurnDamageTargetState state))
-        {
-            return new TimberbornBurnDamageAppliedEvent(hit.TargetKey, "", hit.CellIndex, 0, 0, 0, tick);
-        }
-
-        int damageApplied = Math.Min(hit.DamageUnits, state.RemainingCapacity);
-        if (damageApplied <= 0)
-        {
-            return new TimberbornBurnDamageAppliedEvent(
-                hit.TargetKey,
-                state.SpecId,
-                hit.CellIndex,
-                0,
-                state.DamageTaken,
-                state.DamageCapacity,
-                tick);
-        }
-
-        TimberbornBurnDamageTargetState updatedState = state with
-        {
-            DamageTaken = state.DamageTaken + damageApplied,
-            LastDamagedTick = tick,
-        };
-        UpdateState(updatedState);
-
-        return new TimberbornBurnDamageAppliedEvent(
-            hit.TargetKey,
-            state.SpecId,
-            hit.CellIndex,
-            damageApplied,
-            updatedState.DamageTaken,
-            updatedState.DamageCapacity,
-            tick);
-    }
-
-    private static TimberbornBurnDamageCellHit CreateHit(TimberbornFireCellDeltaDecision decision)
-    {
-        int damageUnits = Math.Max(0, decision.OldFuel - decision.NewFuel);
-
-        return new TimberbornBurnDamageCellHit(
-            decision.CellIndex,
-            default,
-            DamageUnits: damageUnits,
-            Heat: decision.NewHeat);
-    }
-
     private sealed record RegisteredTarget(
         int OwnershipPriority,
         bool IsActive,
@@ -472,12 +356,6 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         TimberbornBurnDamageDescriptor Descriptor,
         int? TreeMortalityThreshold,
         VerifiedDamageBody? Verified = null);
-
-    private readonly record struct TimberbornBurnDamageCellHit(
-        int CellIndex,
-        TimberbornBurnDamageTargetKey TargetKey,
-        int DamageUnits,
-        int Heat);
 
     private sealed record TargetStateBuildResult(
         TimberbornBurnDamageTargetState State,
