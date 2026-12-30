@@ -110,8 +110,10 @@ public struct RouteExposure
     {
         if (risk < 0 || _limit < 0) return false;
         if (risk < 2) return Safe = true;
-        return !Safe && risk <= _limit && distance <= _distance;
+        return risk <= LimitAt(distance);
     }
+
+    internal readonly int LimitAt(double distance) => !Safe && distance <= _distance ? _limit : 1;
 }
 
 public struct FireWalk
@@ -119,6 +121,7 @@ public struct FireWalk
     private readonly WalkHazards _field;
     private RouteExposure _exposure;
     private WalkPoint _from;
+    private CornerEntry? _arrival;
     private bool _valid;
     public double Distance { get; private set; }
     // First rejected foot cell, including a dangerous neighbor on a diagonal.
@@ -138,6 +141,7 @@ public struct FireWalk
     {
         _field = field;
         _from = start;
+        _arrival = null;
         int risk = field.Risk(start);
         _exposure = new RouteExposure(risk, escaping, escapeDistance);
         _valid = _exposure.Accept(0, risk);
@@ -153,6 +157,12 @@ public struct FireWalk
         var x = new Axis(_from.X, to.X);
         var y = new Axis(_from.Y, to.Y);
         var z = new Axis(_from.Z, to.Z);
+        bool oppositeSteps = x.Step * y.Step < 0;
+        if (_arrival is { } entry && to != _from)
+        {
+            _arrival = null;
+            if (oppositeSteps && !CheckCorner(entry, x.FirstCell, y.FirstCell)) return _valid = false;
+        }
         double length = _from.DistanceTo(to);
         while (true)
         {
@@ -166,20 +176,17 @@ public struct FireWalk
             }
             if (double.IsPositiveInfinity(next)) break;
 
-            // Do not squeeze between burning tiles meeting at a corner.
             if (x.Next == next && y.Next == next)
             {
-                int acrossX = _field.Risk(x.Cell + x.Step, y.Cell, z.Cell);
-                int acrossY = _field.Risk(x.Cell, y.Cell + y.Step, z.Cell);
-                int risk = Math.Max(acrossX, acrossY);
-                if (risk >= 2 && !_exposure.Accept(exit, risk))
-                {
-                    Obstruction = acrossX >= acrossY
-                        ? new WalkPoint(x.Cell + x.Step + .5, y.Cell + .5, z.Cell)
-                        : new WalkPoint(x.Cell + .5, y.Cell + y.Step + .5, z.Cell);
-                    return _valid = false;
-                }
+                var corner = new CornerEntry(x.Cell, y.Cell, z.Cell, _exposure.LimitAt(exit));
+                if (!CheckCorner(corner, x.Cell + x.Step, y.Cell + y.Step)) return _valid = false;
             }
+            // At an integer waypoint the increasing axis crosses here, but
+            // the decreasing axis crosses at the start of the next segment.
+            // Preserve the approach floor and escape allowance until we know
+            // whether the route actually continues across this corner.
+            else if (next == 1 && oppositeSteps && to.X == (int)to.X && to.Y == (int)to.Y)
+                _arrival = new(x.Cell, y.Cell, z.Cell, _exposure.LimitAt(exit));
             x.Cross(next);
             y.Cross(next);
             z.Cross(next);
@@ -187,6 +194,21 @@ public struct FireWalk
         Distance += length;
         _from = to;
         return true;
+    }
+
+    private readonly record struct CornerEntry(int X, int Y, int Z, int Limit);
+
+    // Only opposite cells cross the corner. A turn back stays on one side.
+    private bool CheckCorner(CornerEntry from, int x, int y)
+    {
+        if (x == from.X || y == from.Y) return true;
+        int acrossX = _field.Risk(x, from.Y, from.Z);
+        int acrossY = _field.Risk(from.X, y, from.Z);
+        if (Math.Max(acrossX, acrossY) <= from.Limit) return true;
+        Obstruction = acrossX >= acrossY
+            ? new WalkPoint(x + .5, from.Y + .5, from.Z)
+            : new WalkPoint(from.X + .5, y + .5, from.Z);
+        return false;
     }
 
     private struct Axis
@@ -197,6 +219,7 @@ public struct FireWalk
         public readonly int Step;
         public int Cell { get; private set; }
         public double Next { get; private set; }
+        public int FirstCell => Next == 0 ? Cell + Step : Cell;
 
         public Axis(double start, double end)
         {

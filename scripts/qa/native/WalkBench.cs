@@ -22,7 +22,8 @@ internal static class WalkBench
         VolunteerRouteBench.Run();
         ShoreInputBench.Run();
         TankPickupBench.Run();
-        CheckCorner();
+        CheckCorner(false);
+        CheckCorner(true);
         CheckRemainingWalk();
         var host = new GameObject("Walker");
         try
@@ -242,22 +243,25 @@ internal static class WalkBench
 
     private sealed class Diagonal : IDestination
     {
+        private readonly bool _split;
+        internal Diagonal(bool split) => _split = split;
         public bool FindPath(Vector3 start, List<PathCorner> corners, out float distance)
         {
-            var end = new Vector3(3.3f, 1, 3.26f);
+            var end = _split ? new Vector3(2.5f, 1, 1.5f) : new Vector3(3.3f, 1, 3.26f);
             distance = Vector3.Distance(start, end);
             corners.Add(new PathCorner(start, 1, 1));
+            if (_split) corners.Add(new PathCorner(new Vector3(2, 1, 2), 1, 1));
             corners.Add(new PathCorner(end, 1, 1));
             return true;
         }
     }
 
-    private static void CheckCorner()
+    private static void CheckCorner(bool split)
     {
         using var carrier = new WaterCarrier(new Wildfire.Timberborn.Resources.NativeResourceCoordinator());
         var rig = carrier.Movement;
         var host = rig.Model.parent.gameObject;
-        var start = new Vector3(1.5f, 1, 1.5f);
+        var start = new Vector3(1.5f, 1, split ? 2.5f : 1.5f);
         host.transform.position = start;
         carrier.Speed();
         var walker = rig.Walker;
@@ -265,7 +269,7 @@ internal static class WalkBench
         var grid = new FireGrid(5, 5, 4);
         var cells = new ushort[grid.CellCount];
         var field = new FireFieldObservation(5, 5, 4, cells, new uint[grid.CellCount]);
-        int corner = grid.ToIndex(2, 1, 1);
+        int corner = grid.ToIndex(split ? 1 : 2, 1, 1);
         cells[corner] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         int callbacks = 0;
         walker.StartedNewPath += (_, _) =>
@@ -274,19 +278,25 @@ internal static class WalkBench
             if (!FireSafetyField.CheckInstalledPath(field, host.transform.position, walker.PathCorners, false, out _))
                 owned.RejectRoute();
         };
-        walker.GoTo(new Diagonal());
-        Require(callbacks == 1 && !rig.Mover.Enabled, "Corner crossing was admitted");
+        walker.GoTo(new Diagonal(split));
+        Require(!split || walker.PathCorners.Count == 3, "Walker dropped the middle waypoint");
+        Require(callbacks == 1 && !rig.Mover.Enabled, "Corner crossing was admitted, split=" + split);
         owned.Stop();
         owned.ReleasePause();
         walker.Tick();
         rig.Mover.Tick();
         Require(host.transform.position == start && walker.Stopped(), "Moved into a rejected crossing");
         cells[corner] = 0;
-        walker.GoTo(new Diagonal());
+        walker.GoTo(new Diagonal(split));
         Require(callbacks == 2 && rig.Mover.Enabled, "Clear route still blocked");
+        var follower = walker.PathFollower;
+        Require(FireSafetyField.CheckRemainingPath(field, start, follower, false), "Clear remaining route rejected");
+        cells[corner] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        Require(!FireSafetyField.CheckRemainingPath(field, start, follower, false), "Missed new fire on the remaining route");
+        cells[corner] = 0;
         walker.Tick();
         rig.Mover.Tick();
         Require(host.transform.position != start, "Walker failed to move after the route cleared");
-        Debug.Log("BENCH burning corner rejected before motion, same route usable after clearing");
+        Debug.Log("BENCH burning corner rejected before motion, same route usable after clearing, split=" + split);
     }
 }

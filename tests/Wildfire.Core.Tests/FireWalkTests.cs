@@ -135,6 +135,74 @@ public class FireWalkTests
         Assert.Equal(new WalkPoint(x + .5, y + .5, 1), walk.Obstruction);
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public void AWaypointCannotHideTheOtherSideOfADiagonal(bool reverse, int height)
+    {
+        Ignite(2, 2, height);
+        WalkPoint west = new(2.5, 3.5, 1), south = new(3.5, 2.5, 1), corner = new(3, 3, 1);
+        var (start, end) = reverse ? (south, west) : (west, south);
+        var direct = new FireWalk(Field, start, false);
+        Assert.False(direct.Advance(end));
+
+        var split = new FireWalk(Field, start, false);
+        Assert.True(split.Advance(corner));
+        Assert.True(split.CanStop);
+        Assert.True(split.Advance(corner));
+        Assert.False(split.Advance(end));
+        Assert.Equal(direct.Obstruction, split.Obstruction);
+        Assert.False(split.CanStop);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void SplitClimbUsesTheApproachFloorForSmoke(int smokeHeight, bool blocked)
+    {
+        _gas[Grid.ToIndex(2, 2, smokeHeight)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+        WalkPoint start = new(2.5, 3.5, 1.5), end = new(3.5, 2.5, 2.5);
+        var direct = FireWalk.ForIdleRetreat(Field, start);
+        var split = FireWalk.ForIdleRetreat(Field, start);
+        Assert.True(split.Advance(new(3, 3, 2)));
+        Assert.Equal(!blocked, direct.Advance(end));
+        Assert.Equal(!blocked, split.Advance(end));
+        Assert.Equal(direct.Obstruction, split.Obstruction);
+    }
+
+    [Fact]
+    public void TouchingTheWaypointDoesNotCommitToCrossingIt()
+    {
+        Ignite(2, 2);
+        WalkPoint start = new(2.5, 3.5, 1), corner = new(3, 3, 1);
+        var walk = new FireWalk(Field, start, false);
+        Assert.True(walk.Advance(corner));
+        var turn = walk;
+        Assert.True(turn.Advance(new(3.5, 3.5, 1)));
+        Assert.True(turn.CanStop);
+        Assert.Null(turn.Obstruction);
+        Assert.True(walk.Advance(start));
+        Assert.True(walk.CanStop);
+    }
+
+    [Fact]
+    public void AWaypointDoesNotSpendAnEscapeAllowanceTwiceAtTheSameCorner()
+    {
+        uint smoke = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+        _gas[Grid.ToIndex(2, 3, 1)] = _gas[Grid.ToIndex(2, 2, 1)] = smoke;
+        WalkPoint start = new(2.5, 3.5, 1), end = new(3.5, 2.5, 1);
+        var direct = new FireWalk(Field, start, true);
+        Assert.True(direct.Advance(end));
+        var split = new FireWalk(Field, start, true);
+        Assert.True(split.Advance(new(3, 3, 1)));
+        Assert.True(split.Advance(end));
+        Assert.True(split.CanStop);
+        Assert.Equal(direct.Distance, split.Distance, 10);
+    }
+
     [Fact]
     public void RejectedEndpointsAndInvalidStartsDoNotInventAnObstruction()
     {
