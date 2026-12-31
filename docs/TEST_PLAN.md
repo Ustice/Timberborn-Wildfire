@@ -125,7 +125,9 @@ To measure game update gaps, set `WildfireFrameTrace=true` on a normal control r
 dispatch with the enclosing interval between two observer updates. See the
 [measurement limits](../scripts/qa/season/README.md#measure-the-pauses-between-game-updates).
 Use a separate `WildfireVerifyProjection=true` replay for independent footprint and terrain
-checks. Exclude that run from timing comparisons. For a district pond trial the first save
+checks. The verifier requires a full native audit on each read and a matching profile and
+dispatch for every fire tick from initialization through shutdown. Deferred reads do not
+advance the clock. Exclude that run from timing comparisons. For a district pond trial the first save
 after excavation should report `wildfire_terrain_refresh_verified columns=1 area=2500`
 even if the following step reads zero changed columns.
 
