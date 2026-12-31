@@ -405,7 +405,7 @@ public sealed partial class TimberbornFireRuntime :
         TimberbornRuntimeBindings bindings, ITimberbornBurnDamageTargetStateProvider observedDamage,
         LegacyBodySinks? legacy = null) =>
         new(
-            visualEffectSink: new TimberbornCompositeFireVisualEffectSink(_gpuFieldRenderer),
+            visualEffectSink: _gpuFieldRenderer,
             alertSink: _playerFireAlerts,
             buildingBurnoutConsequenceSink: legacy?.Buildings,
             structureBurnDamageRollbackSink: legacy?.Rollback,

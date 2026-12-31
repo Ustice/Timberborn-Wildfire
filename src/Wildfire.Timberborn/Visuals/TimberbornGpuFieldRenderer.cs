@@ -453,7 +453,7 @@ public sealed class NullTimberbornGpuFieldRendererPresenter : ITimberbornGpuFiel
 
 public sealed class TimberbornCompositeFireVisualEffectSink : ITimberbornFireVisualEffectDispatchSink
 {
-    private readonly IReadOnlyList<ITimberbornFireVisualEffectSink> _sinks;
+    private readonly ITimberbornFireVisualEffectSink[] _sinks;
 
     public TimberbornCompositeFireVisualEffectSink(params ITimberbornFireVisualEffectSink[] sinks)
     {
@@ -464,24 +464,20 @@ public sealed class TimberbornCompositeFireVisualEffectSink : ITimberbornFireVis
 
     public void BeginVisualEffectDispatch(uint tick)
     {
-        _sinks
-            .OfType<ITimberbornFireVisualEffectDispatchSink>()
-            .ToList()
-            .ForEach(sink => sink.BeginVisualEffectDispatch(tick));
+        foreach (var sink in _sinks)
+            if (sink is ITimberbornFireVisualEffectDispatchSink dispatch)
+                dispatch.BeginVisualEffectDispatch(tick);
     }
 
     public void UpdateVisualEffect(TimberbornFireVisualEffectEvent effectEvent)
     {
-        _sinks
-            .ToList()
-            .ForEach(sink => sink.UpdateVisualEffect(effectEvent));
+        foreach (var sink in _sinks) sink.UpdateVisualEffect(effectEvent);
     }
 
     public void CompleteVisualEffectDispatch(uint tick)
     {
-        _sinks
-            .OfType<ITimberbornFireVisualEffectDispatchSink>()
-            .ToList()
-            .ForEach(sink => sink.CompleteVisualEffectDispatch(tick));
+        foreach (var sink in _sinks)
+            if (sink is ITimberbornFireVisualEffectDispatchSink dispatch)
+                dispatch.CompleteVisualEffectDispatch(tick);
     }
 }
