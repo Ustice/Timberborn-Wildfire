@@ -60,25 +60,16 @@ class WaterfallsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_alarm(opening, alarm, steps, {})
 
-    def test_remote_growth_and_later_weather_are_outside_the_fire_comparison(self):
+    def test_remote_growth_does_not_change_the_watch_comparison(self):
         quiet = SimpleNamespace(air=[0]*8, cells=[0]*8)
         other = SimpleNamespace(air=[0]*8, cells=[0]*8)
-        steps = {41: {1: (0x2005, 0)}, 42: {2: (0x10, 0)}, 43: {1: (0, 512)}}
-        wind = "41\t1\t0\t0.4\n42\t1\t0\t0.4\n43\t1\t0\t0.4\n"
-        with TemporaryDirectory() as tmp, patch("waterfalls.Reading", side_effect=[quiet, other]*3):
-            left, right = Path(tmp), Path(tmp)/"active"
-            right.mkdir()
-            (left/"wind.tsv").write_text(wind)
-            (right/"wind.tsv").write_text(wind.replace("43\t1", "43\t-1"))
+        steps = {41: {1: (0x2005, 0)}}
+        with patch("waterfalls.Reading", side_effect=[quiet, other]*2):
             other.cells[7] = 8
-            match_watch(left, right, steps, steps)
-            other.cells[3] = 8
+            match_watch(Path("left"), Path("right"), steps, steps)
+            other.cells[2] = 8
             with self.assertRaisesRegex(ValueError, "materials"):
-                match_watch(left, right, steps, steps)
-            other.cells[3] = 0
-            (right/"wind.tsv").write_text(wind.replace("42\t1", "42\t-1"))
-            with self.assertRaisesRegex(ValueError, "Wind"):
-                match_watch(left, right, steps, steps)
+                match_watch(Path("left"), Path("right"), steps, steps)
 
     def test_only_confirmed_sprays_belong_to_the_next_settled_grid(self):
         aim = 'wildfire_warden beaver=abcd phase=AwaitingApplication cell=76 status="Applying water"'
@@ -158,3 +149,51 @@ class WaterfallsTests(unittest.TestCase):
                 (right / "wind.tsv").write_text(changed)
                 with self.assertRaises(ValueError):
                     check_wind(59, pair)
+
+
+class StationComparisonTests(unittest.TestCase):
+    wind = "".join(f"{tick}\t1\t0\t0.4\n" for tick in range(11, 15))
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.paused, self.active = root/"paused", root/"active"
+        for folder in (self.paused, self.active):
+            folder.mkdir()
+            (folder/"waterfalls-post").write_text(folder.name)
+            (folder/"game.log").touch()
+            (folder/"player-package.json").write_text("{}")
+            (folder/"wind.tsv").write_text(self.wind)
+
+    def compare(self, active_build=None):
+        control = ({}, {11: {1: (0x2005, 0)}, 12: {1: (0x10, 0)}, 13: {2: (0, 8)}, 14: {1: (0, 512)}})
+        treated = ({12: ("worker", 1)}, {11: {1: (0x2005, 0)}, 12: {}, 13: {}, 14: {}})
+        build = ("build", ["Wildfire"])
+        with patch("waterfalls.check_build", side_effect=[build, active_build or build]), \
+             patch("waterfalls.lost_pines", return_value=set()):
+            compare_posts(self.paused, self.active, control, treated)
+
+    def test_match_wind_through_residual_smoke_but_allow_changes_over_cold_ash(self):
+        trace = self.active/"wind.tsv"
+        trace.write_text(self.wind.replace("14\t1", "14\t-1"))
+        self.compare()
+        for tick in (11, 12, 13):
+            trace.write_text(self.wind.replace(f"{tick}\t1", f"{tick}\t-1"))
+            with self.subTest(tick=tick), self.assertRaisesRegex(ValueError, "Wind"):
+                self.compare()
+
+    def test_only_legacy_pairs_can_lack_both_wind_records(self):
+        (self.active/"wind.tsv").unlink()
+        with self.assertRaisesRegex(ValueError, "wind"):
+            self.compare()
+        (self.paused/"wind.tsv").unlink()
+        self.compare()
+        (self.paused/"post-field.timber").touch()
+        with self.assertRaisesRegex(ValueError, "wind"):
+            self.compare()
+
+    def test_same_player_package_requires_same_game_and_loaded_mods(self):
+        for change in [("other", ["Wildfire"]), ("build", ["Wildfire", "Extra"])]:
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Steam builds"):
+                self.compare(change)

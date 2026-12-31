@@ -70,13 +70,16 @@ mid-fire opening gives the worker less time and uses different fire rolls.
 Use `python3 -B scripts/qa/season/cooling.py --posts PAUSED_FOLDER ACTIVE_FOLDER SOURCE`
 for each pair. Supply the original paused `package.timber` as SOURCE.
 The new buildings affect the field, so only the unmodified replay uses
-the manual continuation for field equality. Each station pair must agree
-through the step before the first confirmed spray and then diverge on
-that step. Check both the station and carried water against successful
-sprays. Compare the game update when a new tile first burns with the
-first delivery. For each spray, check whether another layer on that tile
-is still burning and how many fire steps pass before the exact target
-burns again. `None` means the event was absent through dawn.
+the manual continuation for field equality. Match the Steam build, active
+mods and player package. Wind must agree through the last step with heat,
+flame or smoke in either run. Later weather over cold ash can differ.
+Early pairs without wind recordings are flagged as unverified for wind.
+The two fields must agree through the step before the first confirmed spray
+and diverge at its target on that step. Check station and carried water
+against successful sprays. Compare the game update when a new tile first
+burns with the first delivery. For each spray, check whether another layer
+on that tile is still burning and how many fire steps pass before the
+exact target burns again. `None` means the event was absent through dawn.
 Compare the original pines that showed a burned remnant and finished
 with no logs. Natural drought deaths alone do not count.
 

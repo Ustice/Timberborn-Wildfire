@@ -5,6 +5,7 @@ import re
 import zipfile
 
 from check import Reading, burning_fuel, digest, read_wind, require
+from player_receipt import check_build
 
 
 TILES = 128 * 128
@@ -228,11 +229,25 @@ def match_watch(paused, active, baseline, steps):
                   for j in range(max(y-1, 0), min(y+2, 128))}
         require(affected.isdisjoint(nearby), "Different materials near the fire before the alarm")
     require(a.air == b.air, "Different air before the alarm")
+    print("Watch fields matched near fire, differing columns elsewhere", len(differences))
+
+
+def match_wind(paused, active, baseline, steps):
+    traces = [p/"wind.tsv" for p in (paused, active)]
+    # The first station trials predate wind recording. Every watch and
+    # every trial saving the first imported station field recorded wind.
+    markers = ("wind.tsv", "post-field.timber", "before-alarm.timber")
+    if not any((folder/name).exists() for folder in (paused, active) for name in markers):
+        print("Historical station pair without wind observations")
+        return
+    require(all(path.is_file() for path in traces), "Missing station wind observations")
+    left, right = (read_wind(path.read_text(), steps, held=False) for path in traces)
+    # A successful spray can clear the active run long before the control.
+    # Later weather over cold ash has no bearing on the fire comparison.
     last = max(t for trace in (baseline, steps) for t, rows in trace.items()
                if any(c & 0xe0f0 or air & 0x38 for c, air in rows.values()))
-    winds = [read_wind((p/"wind.tsv").read_text(), steps, held=False) for p in (paused, active)]
-    require(all(winds[0][t] == winds[1][t] for t in steps if t <= last), "Wind differed during the fire")
-    print("Watch fields matched near fire, differing columns elsewhere", len(differences), "wind matched through", last)
+    require(all(left[t] == right[t] for t in steps if t <= last), "Wind differed during the fire")
+    print("Station wind matched through", last)
 
 
 def compare_posts(paused, active, control, treated):
@@ -240,11 +255,14 @@ def compare_posts(paused, active, control, treated):
     require(preparation(left)[0] == "paused" and right == left.replace("paused", "active"),
             "Compare paused first and active second with matching trees and alarm")
     require(digest(paused/"player-package.json") == digest(active/"player-package.json"), "Different player files")
+    builds = [check_build(p, (p/"game.log").read_text()) for p in (paused, active)]
+    require(builds[0] == builds[1], "Different Steam builds or active mods")
     shots, steps = treated
     paused_shots, baseline = control
     require(not paused_shots and shots and list(baseline) == list(steps), "Incompatible observation windows")
     if left.endswith("-watch"):
         match_watch(paused, active, baseline, steps)
+    match_wind(paused, active, baseline, steps)
     first = min(shots)
     target = shots[first][1]
     changed = next((t for t, rows in steps.items() if rows != baseline[t]), None)

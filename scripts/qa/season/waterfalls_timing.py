@@ -3,11 +3,9 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from check import Reading, player_steps, require
+from check import Reading, player_steps, read_wind, require
 from containment import hot_frames, idle, prepare, run, same_build, summarize
 from cooling import audit, check_elapsed, projection
-from district_weather import read_wind
-from player_receipt import check_build
 from waterfalls import compare_posts, first_new_tile
 
 END = 60
@@ -38,8 +36,6 @@ def trial(paused, active, package):
     source = paused / "copy" / (paused.name + ".timber")
     control, treated = (audit(folder, source) for folder in (paused, active))
     compare_posts(paused, active, control, treated)
-    builds = [check_build(f, (f / "game.log").read_text()) for f in (paused, active)]
-    require(builds[0] == builds[1], "Different Steam builds or active mods")
     same_build(active / "probe", package)
 
     # The paused setup already contains the station in Timberborn, but its road
