@@ -40,7 +40,7 @@ internal sealed class OwnedHistoryAssociation
         _bindings = bindings;
         var definitions = history.NativeDefinitions;
         var witnesses = definitions is null ? default : definitions.Rows;
-        var entities = OrderedBindings(bindings.Entities);
+        var entities = TimberbornNativeMaterialRegistry.BindingsInOwnerOrder(bindings);
         var owners = history.OwnerRows;
         _damage = new int[owners.Length];
         _unownedTargets = new();
@@ -100,25 +100,6 @@ internal sealed class OwnedHistoryAssociation
 
     private static ReadOnlySpan<T> ReadRows<T>(IReadOnlyList<T> rows) =>
         PublishedRows<T>.TryRead(rows, out var direct) ? direct : rows.ToArray();
-
-    // The registry publishes its private array in owner order, including
-    // after restore. Check that order before joining the three histories.
-    private static IReadOnlyList<TimberbornMaterialEntityBinding> OrderedBindings(IReadOnlyList<TimberbornMaterialEntityBinding> rows)
-    {
-        if (rows is PublishedRows<TimberbornMaterialEntityBinding> published && InOrder(published.Rows)) return rows;
-        if (rows is TimberbornMaterialEntityBinding[] array && InOrder(array)) return rows;
-
-        var ordered = NativeFieldOrder.ByIdentity(rows, static b => b.EntityId);
-        if (!InOrder(ordered)) throw new ArgumentException("Duplicate material binding identity.");
-        return ordered;
-
-        static bool InOrder(ReadOnlySpan<TimberbornMaterialEntityBinding> bindings)
-        {
-            for (int i = 1; i < bindings.Length; i++)
-                if (bindings[i - 1].EntityId.CompareTo(bindings[i].EntityId) >= 0) return false;
-            return true;
-        }
-    }
 
     // Include retired identities. If one reappears, its ground stock still
     // cannot become a standing tree. Always read the current native evidence.

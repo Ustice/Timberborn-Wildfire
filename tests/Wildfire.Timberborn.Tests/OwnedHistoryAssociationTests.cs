@@ -194,6 +194,23 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void ReadOnlyBindingCopiesStillNeedTheirOwnOrderAndUniquenessChecks()
+    {
+        using var f = new Fixture();
+        var material = f.Save().OwnedMaterial!;
+        var bindings = material.Bindings;
+        var first = bindings.Entities[0];
+        var last = bindings.Entities[1];
+        var reversed = bindings with { Entities = new PublishedRows<TimberbornMaterialEntityBinding>([last, first]) };
+
+        Assert.Equal([A, B], new OwnedHistoryAssociation(material.History!, reversed).Ids);
+        Assert.Same(last, reversed.Entities[0]);
+
+        var duplicate = bindings with { Entities = new PublishedRows<TimberbornMaterialEntityBinding>([first, last, last]) };
+        Assert.Throws<ArgumentException>(() => new OwnedHistoryAssociation(material.History!, duplicate));
+    }
+
+    [Fact]
     public void RecheckingAnIndependentListSeesReorderedReplacedAndDuplicateBindings()
     {
         using var f = new Fixture();
