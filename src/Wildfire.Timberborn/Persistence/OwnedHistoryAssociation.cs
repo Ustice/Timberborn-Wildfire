@@ -90,8 +90,7 @@ internal sealed class OwnedHistoryAssociation
         Ids = new OrderedIds(history);
         foreach (var credit in history.StorageCredits)
         {
-            var owner = NativeFieldOrder.Find(history.Owners, credit.EntityId, static o => o.EntityId);
-            if (owner?.Family != NativeBurnTargetFamily.Tree) continue;
+            if (history.CreditOwner(credit).Family != NativeBurnTargetFamily.Tree) continue;
             if (NativeFieldOrder.Find(entities, credit.EntityId, static b => b.EntityId) is not { } tree ||
                 tree.Slots.SingleOrDefault(slot => slot.MaterialGeneration == TimberbornOwnedRemnantValidation.HarvestedStockGeneration) is not { } slot)
                 throw new ArgumentException("Harvest stock credit requires a previously activated stock generation.");

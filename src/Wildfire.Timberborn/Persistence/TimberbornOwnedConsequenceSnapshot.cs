@@ -217,6 +217,15 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
+    // Membership changes preserve credit identities but can shift every row.
+    // Resolve only the owners that still have a fractional balance.
+    internal OwnedConsequenceOwner CreditOwner(OwnedStorageCredit credit)
+    {
+        int index = _owners.AsSpan().BinarySearch(new HistoryKey(credit.EntityId));
+        if (index < 0) throw new InvalidOperationException("Storage credit lost its original owner.");
+        return _owners[index];
+    }
+
     internal (int OwnerIndex, OwnedBodyAccountingProfile Profile, OwnedNaturalProgress Progress) RequireRetainedTree(Guid id)
     {
         var key = new HistoryKey(id);
