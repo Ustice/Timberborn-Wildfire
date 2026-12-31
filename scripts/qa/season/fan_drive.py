@@ -27,8 +27,11 @@ def wheel_id(entities, paused):
     return wheel["Id"]
 
 
-def fan_credit(fan, stopped):
+def fan_credit(fan, stopped, *, x=70):
     parts = fan["Components"]
+    block = parts["BlockObject"]
+    require(block["Coordinates"] == dict(X=x, Y=56, Z=16) and block.get("Orientation", "Cw0") == "Cw0",
+            "Fan outlet moved off the sampled street")
     require(parts.get("PausableBuilding", {}).get("Paused", False) is stopped, "Wrong saved fan state")
     credit = parts["Wildfire.SmokeFan"]["Fraction"]
     require(type(credit) is int and 0 <= credit < 1000, "Invalid fan fraction")
@@ -39,6 +42,9 @@ def shared_drive(entities, *, paused=False):
     wheel = wheel_id(entities, paused)
     machine, = (e for e in entities.values() if e["Template"] == "Numbercruncher.IronTeeth")
     fan, = (e for e in entities.values() if e["Template"] == "Wildfire.SmokeFan.IronTeeth")
+    # The shared shaft trials sample a horizontal strip. Older fans load level by default.
+    require(fan["Components"]["Wildfire.SmokeFan"].get("Updraft", False) is False,
+            "Expected a horizontal fan outlet on the shared shaft")
     assigned, inside, working = set(), set(), set()
     for actor, entity in entities.items():
         parts = entity["Components"]
@@ -73,13 +79,10 @@ def street_drive(entities, *, stopped=False, parked_credit=None, wired=False):
     if parked_credit is not None:
         # The near treatment adds a fan. Track the parked original across the fork.
         fan, original = sorted(fans, key=lambda f: f["Components"]["BlockObject"]["Coordinates"]["X"])
-        for unit, x in [(fan, 69), (original, 70)]:
-            require(unit["Components"]["BlockObject"]["Coordinates"] == dict(X=x, Y=56, Z=16), "Fan moved")
         require(fan_credit(original, stopped=True) == parked_credit, "Parked fan changed credit")
-    else:
-        fan, = fans
-        original = fan
-    return Drive(fan_credit(fan, stopped), crew, wheel, original["Id"])
+        return Drive(fan_credit(fan, stopped, x=69), crew, wheel, original["Id"])
+    fan, = fans
+    return Drive(fan_credit(fan, stopped), crew, wheel, fan["Id"])
 
 
 def saved_drive(path):

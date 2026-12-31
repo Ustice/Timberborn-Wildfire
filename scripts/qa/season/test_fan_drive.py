@@ -18,7 +18,8 @@ def save(path, credit, paused, *, wheel="wheel", fan="fan", machine="load", work
         {"Template": "LargePowerWheel.IronTeeth", "Id": wheel,
          "Components": {"PausableBuilding": {"Paused": paused}}},
         {"Template": "Wildfire.SmokeFan.IronTeeth", "Id": fan,
-         "Components": {"Wildfire.SmokeFan": {"Fraction": credit}}},
+         "Components": {"Wildfire.SmokeFan": {"Fraction": credit},
+                        "BlockObject": {"Coordinates": dict(X=70, Y=56, Z=16)}}},
     ]
     if workers is None:
         workers = 0 if paused else 4
@@ -67,6 +68,21 @@ class FanDriveTest(TestCase):
         self.resumed = f"FAN start credit=90 rotor=(0,0,0)\n{self.held}\n{self.shared} before=90 after=180\n"
         self.log.write_text(self.resumed)
 
+    def test_shared_shaft_must_still_blow_along_the_sampled_street(self):
+        _, entities = world(self.after)
+        expected = shared_drive(entities)  # Saves before the direction toggle had no Updraft key.
+        parts = entities["fan"]["Components"]
+        parts["Wildfire.SmokeFan"]["Updraft"] = False
+        parts["BlockObject"]["Orientation"] = "Cw0"
+        self.assertEqual(shared_drive(entities), expected)
+        for component, change in [("Wildfire.SmokeFan", dict(Updraft=True)),
+                                  ("BlockObject", dict(Orientation="Cw90")),
+                                  ("BlockObject", dict(Coordinates=dict(X=70, Y=56, Z=17)))]:
+            _, changed = world(self.after)
+            changed["fan"]["Components"][component].update(change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "outlet"):
+                shared_drive(changed)
+
     def test_adjacent_fan_has_its_own_credit_even_when_original_holds_a_partial_stroke(self):
         save(self.after, 125, False)
         _, entities = world(self.after)
@@ -76,7 +92,6 @@ class FanDriveTest(TestCase):
         start = street_drive(entities)
         parked = entities[start.original_fan]["Components"]
         parked["PausableBuilding"] = dict(Paused=True)
-        parked["BlockObject"] = dict(Coordinates=dict(X=70, Y=56, Z=16))
         fresh = {"Wildfire.SmokeFan": dict(Fraction=0), "BlockObject": dict(Coordinates=dict(X=69, Y=56, Z=16))}
         entities["new"] = dict(Id="new", Template="Wildfire.SmokeFan.IronTeeth", Components=fresh)
         self.assertEqual(street_drive(entities, parked_credit=start.credit).credit, 0)

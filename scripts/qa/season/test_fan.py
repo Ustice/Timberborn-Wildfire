@@ -246,7 +246,8 @@ class FanTest(TestCase):
                     {"Template": "LargePowerWheel.IronTeeth", "Id": "wheel",
                      "Components": {"PausableBuilding": {"Paused": wheel_paused}}},
                     {"Template": "Wildfire.SmokeFan.IronTeeth", "Id": "fan",
-                     "Components": {"Wildfire.SmokeFan": {"Fraction": 125}, "PausableBuilding": {"Paused": stopped}}},
+                     "Components": {"Wildfire.SmokeFan": {"Fraction": 125}, "PausableBuilding": {"Paused": stopped},
+                                    "BlockObject": {"Coordinates": dict(X=70, Y=56, Z=16)}}},
                     {"Template": "BeaverAdult", "Id": "other", "Components": {"Worker": {"Workplace": "wheel"}}},
                     {"Template": "BeaverAdult", "Id": operator, "Components": {"Worker": {"Workplace": "wheel"}}},
                 ]
