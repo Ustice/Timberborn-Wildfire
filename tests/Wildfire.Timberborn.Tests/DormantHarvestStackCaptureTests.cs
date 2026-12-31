@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -44,29 +46,75 @@ public sealed class DormantHarvestStackCaptureTests
         using var fixture = new NativeReservationFixture("Log");
         if (hasStock) fixture.Call(fixture.Inventory, "GiveExisting", fixture.Amount);
         if (!enabled) fixture.Disable();
-        var mod = fixture.Resources.GetType().Assembly;
-        var role = Enum.Parse(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornNativeInventoryRole")!, roleName);
-        var helper = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!;
-        var declaration = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration")!, role, "Native.Captured")!;
-        var capture = helper.GetMethod("CaptureInventoryMaterial", Flags | BindingFlags.Static)!.Invoke(null, [declaration, fixture.Inventory]);
+        var (read, matches) = Bind(fixture, roleName);
+        var materials = read();
+        var capture = materials.SingleOrDefault();
         Assert.Equal(included, capture is not null);
         if (capture is not null)
         {
             Assert.Equal(enabled, capture.GetType().GetProperty("Enabled")!.GetValue(capture));
-            var stock = ((System.Collections.IEnumerable)capture.GetType().GetProperty("Stock")!.GetValue(capture)!).Cast<object>().ToArray();
+            var stock = ((IEnumerable)capture.GetType().GetProperty("Stock")!.GetValue(capture)!).Cast<object>().ToArray();
             Assert.Equal(hasStock ? 1 : 0, stock.Length);
         }
         Assert.Equal(hasStock ? 1 : 0, fixture.Call(fixture.Inventory, "AmountInStock", "Log"));
-        var materials = Array.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial")!, included ? 1 : 0);
-        if (capture is not null) materials.SetValue(capture, 0);
+        Assert.True(matches(materials));
+        fixture.Call(fixture.Inventory, "GiveExistingIgnoringCapacity", fixture.Amount);
+        Assert.False(matches(materials));
+    }
+
+    [Fact]
+    public void DormantStackCaptureDoesNotAllocateMaterialForEveryPlant()
+    {
+        using var fixture = new NativeReservationFixture("Log");
+        fixture.Disable();
+        var (capture, _) = Bind(fixture, "GoodStack");
+        Assert.Empty(capture());
+
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        int captured = 0;
+        for (int i = 0; i < 1000; i++) captured += capture().Count;
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(0, captured);
+        Assert.True(allocated < 4096, $"Allocated {allocated} bytes capturing dormant stacks.");
+    }
+
+    [Fact]
+    public void DisabledStackStillValidatesEmptyRowsAndCapturesNewStock()
+    {
+        using var fixture = new NativeReservationFixture("Log");
+        fixture.Disable();
+        var (capture, _) = Bind(fixture, "GoodStack");
+        var storage = NativeInventoryRoleFixture.GetField(fixture.Inventory, "_storage");
+        var rows = (IList)NativeInventoryRoleFixture.GetField(storage, "_registry");
+        object Amount(string id, int n) => Activator.CreateInstance(fixture.Amount.GetType(), id, n)!;
+        rows.Add(Amount("Log", 0));
+        Assert.Empty(capture());
+        rows[0] = Amount(" ", 0);
+        Assert.Throws<ArgumentException>(() => capture());
+        rows[0] = Amount("Log", -1);
+        Assert.Throws<ArgumentException>(() => capture());
+        rows[0] = fixture.Amount;
+        Assert.Single(capture());
+    }
+
+    private static (Func<IReadOnlyList<object>> Capture, Func<IReadOnlyList<object>, bool> Matches)
+        Bind(NativeReservationFixture fixture, string roleName)
+    {
+        var mod = fixture.Resources.GetType().Assembly;
+        var role = Enum.Parse(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornNativeInventoryRole")!, roleName);
+        var helper = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!;
+        var declaration = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration")!, role, "Native.Captured")!;
         var bindingType = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory")!;
         var bindings = Array.CreateInstance(bindingType, 1);
         bindings.SetValue(Activator.CreateInstance(bindingType, declaration, fixture.Inventory), 0);
+        var capture = helper.GetMethod("CaptureInventories", Flags | BindingFlags.Static)!;
         var compare = helper.GetMethod("SameInventoryMaterialReadings", Flags | BindingFlags.Static)!;
-        Assert.True((bool)compare.Invoke(null, [materials, bindings])!);
-        fixture.Call(fixture.Inventory, "GiveExistingIgnoringCapacity", fixture.Amount);
-        Assert.False((bool)compare.Invoke(null, [materials, bindings])!);
+        // Exclude reflection from the allocation measurement.
+        var read = Expression.Lambda<Func<IReadOnlyList<object>>>(
+            Expression.Call(capture, Expression.Constant(bindings))).Compile();
+        return (read, materials => (bool)compare.Invoke(null, [materials, bindings])!);
     }
+
     private const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
     private static void Set(object target, string name, object value) => target.GetType().GetField(name, Flags)!.SetValue(target, value);
 }

@@ -7,7 +7,6 @@ using Timberborn.Forestry;
 using Timberborn.Gathering;
 using Timberborn.GoodStackSystem;
 using Timberborn.RecoveredGoodSystem;
-using Timberborn.InventorySystem;
 using Timberborn.Stockpiles;
 using Timberborn.Yielding;
 using Wildfire.Core;
@@ -203,11 +202,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return new(role, yielder.ComponentName, actual.GoodId, actual.Amount, spec.Yield.Id, spec.Yield.Amount, removeOnCut, yielder.Enabled);
     }
 
-    // Complete topology has already been validated. Native references live only through this observation.
-    private static IReadOnlyList<TimberbornInventoryMaterial> CaptureInventories(IReadOnlyList<TimberbornDeclaredInventory> declared) =>
-        declared.Select(binding => CaptureInventoryMaterial(binding.Declaration, binding.Inventory))
-            .Where(material => material is not null).Cast<TimberbornInventoryMaterial>().ToArray();
-
     private bool SameBodyInventoryReadings(EntityComponent entity, CapturedNativeBody captured)
     {
         var before = captured.Body;
@@ -231,13 +225,5 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
         bool harvested = _plants.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
         return before.IsHarvestedTree == harvested && SameBindings();
-    }
-
-    // A harvestable's dormant empty GoodStack remains a declaration without a physical material part.
-    private static TimberbornInventoryMaterial? CaptureInventoryMaterial(TimberbornInventoryDeclaration declaration, Inventory inventory)
-    {
-        var material = new TimberbornInventoryMaterial(declaration, inventory.Enabled,
-            inventory.Stock.Select(good => new TimberbornStoredGoodStack(good.GoodId, good.Amount)));
-        return declaration.Role == TimberbornNativeInventoryRole.GoodStack && !material.Enabled && material.Stock.Count == 0 ? null : material;
     }
 }

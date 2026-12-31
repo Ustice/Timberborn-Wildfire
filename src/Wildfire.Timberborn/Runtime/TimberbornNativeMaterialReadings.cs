@@ -77,6 +77,35 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             saved.RemoveOnCut == removeOnCut && saved.YieldEnabled == yielder.Enabled;
     }
 
+    // The complete set of declarations is already validated. Only allocate
+    // material rows when a body actually has a physical inventory to capture.
+    private static IReadOnlyList<TimberbornInventoryMaterial> CaptureInventories(IReadOnlyList<TimberbornDeclaredInventory> declared)
+    {
+        List<TimberbornInventoryMaterial>? materials = null;
+        for (int i = 0; i < declared.Count; i++)
+        {
+            var binding = declared[i];
+            var material = CaptureInventoryMaterial(binding.Declaration, binding.Inventory);
+            if (material is null) continue;
+            materials ??= new(declared.Count);
+            materials.Add(material);
+        }
+        return materials is null ? Array.Empty<TimberbornInventoryMaterial>() : materials;
+    }
+
+    private static TimberbornInventoryMaterial? CaptureInventoryMaterial(TimberbornInventoryDeclaration declaration, Inventory inventory)
+    {
+        if (IsDormantHarvestStack(declaration, inventory)) return null;
+        return new(declaration, inventory.Enabled,
+            inventory.Stock.Select(good => new TimberbornStoredGoodStack(good.GoodId, good.Amount)));
+    }
+
+    // Disabled stacks can still hold goods. Malformed rows must reach normal
+    // material validation even when none of their amounts are positive.
+    private static bool IsDormantHarvestStack(TimberbornInventoryDeclaration declaration, Inventory inventory) =>
+        declaration.Role == TimberbornNativeInventoryRole.GoodStack && !inventory.Enabled &&
+        HasStockCount(inventory.Stock, 0);
+
     private static bool SameInventoryMaterialReadings(IReadOnlyList<TimberbornInventoryMaterial> saved,
         IReadOnlyList<TimberbornDeclaredInventory> current)
     {
@@ -85,9 +114,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             var binding = current[i];
             var inventory = binding.Inventory;
-            // Dormant empty harvest stacks remain declarations, without material.
-            if (binding.Declaration.Role == TimberbornNativeInventoryRole.GoodStack && !inventory.Enabled &&
-                HasStockCount(inventory.Stock, 0)) continue;
+            if (IsDormantHarvestStack(binding.Declaration, inventory)) continue;
             if (materialIndex == saved.Count || saved[materialIndex].Declaration != binding.Declaration ||
                 !SameInventoryStockReading(saved[materialIndex], inventory)) return false;
             materialIndex++;
