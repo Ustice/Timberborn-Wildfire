@@ -12,7 +12,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private NativeBodyAlignment? _alignment;
         private BindingChecks? _rebuildBindings;
         private int _checkedCount;
-        private TimberbornRetainedBodyObservation[]? _rebuiltStates;
+        private TimberbornOwnedRestoreObservation.StagedReadings? _rebuiltStates;
 
         internal (BodyCheck[], NativeBodyOrder) OrderBodies(List<BodyCheck> checks) =>
             _previous.Order.Rebuild(checks, _bodies, _alignment, BodyCheck.CompareId);
@@ -82,23 +82,29 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (!SettledFieldWorker.CanReadEntities(rebuild.Ordered.Length)) return rebuild.Project(environment);
             _provider._environment.RequireSettled(environment.Grid);
-            var states = new TimberbornRetainedBodyObservation[rebuild.Ordered.Length];
-            var projection = SettledFieldWorker.ReadAlongside(() => rebuild.Project(environment), () =>
-            {
-                for (int i = 0; i < states.Length; i++)
-                    states[i] = ReadRebuilt(rebuild.Ordered[i], rebuild.Order.NativePositions[i]);
-            });
-            _rebuiltStates = states;
-            return projection;
+            return SettledFieldWorker.ReadAlongside(() => rebuild.Project(environment), () =>
+                _rebuiltStates = new(rebuild.Ordered.Length,
+                    i => ReadRebuilt(rebuild.Ordered[i], rebuild.Order.NativePositions[i])));
         }
 
-        internal TimberbornRetainedBodyObservation RebuiltState(NativeProjection current, int index,
-            TimberbornBodyInventoryDeclarations declarations)
+        internal TimberbornOwnedRestoreObservation ObserveRebuild(NativeProjection current)
         {
-            var check = current.Bodies[index];
-            if (!ReferenceEquals(check.Facts.Declarations, declarations))
-                throw new InvalidOperationException("Rebuilt inventory declarations are out of order.");
-            return _rebuiltStates?[index] ?? ReadRebuilt(check, current.Order.NativePositions[index]);
+            if (_rebuiltStates is not null) return _rebuiltStates.Pair(current.World, RequireOrder);
+
+            int next = 0;
+            return new(current.World, (body, declarations) =>
+            {
+                int i = next++;
+                RequireOrder(i, body, declarations);
+                return ReadRebuilt(current.Bodies[i], current.Order.NativePositions[i]);
+            });
+
+            void RequireOrder(int i, TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations)
+            {
+                var facts = current.Bodies[i].Facts;
+                if (!ReferenceEquals(facts.Body, body) || !ReferenceEquals(facts.Declarations, declarations))
+                    throw new InvalidOperationException("Rebuilt native body or inventory declarations are out of order.");
+            }
         }
 
         private TimberbornRetainedBodyObservation ReadRebuilt(BodyCheck check, int position)

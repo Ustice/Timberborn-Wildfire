@@ -54,20 +54,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         var walk = read.Walk ?? throw new InvalidOperationException("Missing guarded native walk.");
         int index = 0;
-        var current = new TimberbornOwnedRestoreObservation(read.World, ReadValidated);
+        var current = read.Mixed ? walk.ObserveRebuild(read.Projection)
+            : new TimberbornOwnedRestoreObservation(read.World, ReadValidated);
         return _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
 
         TimberbornRetainedBodyObservation ReadValidated(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations)
         {
-            // Both sets are sorted by the native identity. A changed member
-            // list can still contain plants verified against all prior facts.
             int slot = index++;
-            if (!read.Mixed && walk.Plants.Find(slot, body) is { } currentPlant) return currentPlant;
+            if (walk.Plants.Find(slot, body) is { } currentPlant) return currentPlant;
             var check = read.Projection.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
 
-            if (read.Mixed) return walk.RebuiltState(read.Projection, slot, declarations);
             if (check.Facts.Plant is not null)
                 throw new InvalidOperationException("Missing plant reading from the current native walk.");
 

@@ -100,35 +100,77 @@ internal sealed class TimberbornOwnedRestoreObservation
     // continues to use the independent constructor above.
     internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
         Func<TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
+        : this(world, new TimberbornRetainedBodyObservation[world.Bodies.Count], Array.Empty<int>())
     {
-        CurrentWorld = world;
-        RetainedBodies = world.Bodies;
-        InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
-        var states = new TimberbornRetainedBodyObservation[RetainedBodies.Count];
-        // Record leftovers during the mandatory live read. Both reuse
-        // and damage validation need their original body positions.
-        List<int>? remnants = null;
         var bodies = world.BodyRows;
         var roles = InventoryDeclarations.Rows;
-        for (int i = 0; i < states.Length; i++)
+        List<int>? remnants = null;
+        for (int i = 0; i < _states.Length; i++)
         {
             var body = bodies[i];
             var declarations = roles[i];
             var state = observe(body, declarations);
-            if (state.EntityId != body.EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
-                throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
-            states[i] = state;
+            RequireReading(body, declarations, state);
+            _states[i] = state;
             if (state.IsTreeRemnant) (remnants ??= new()).Add(i);
         }
-        _states = states;
         _remnantSlots = remnants?.ToArray() ?? Array.Empty<int>();
-        States = new PublishedRows<TimberbornRetainedBodyObservation>(_states);
+    }
+
+    private TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
+        TimberbornRetainedBodyObservation[] states, int[] remnants)
+    {
+        CurrentWorld = world;
+        RetainedBodies = world.Bodies;
+        InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
+        _states = states;
+        _remnantSlots = remnants;
+        States = new PublishedRows<TimberbornRetainedBodyObservation>(states);
+    }
+
+    private static void RequireReading(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations,
+        TimberbornRetainedBodyObservation state)
+    {
+        if (state.EntityId != body.EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
+            throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
+    }
+
+    // During a rebuild the world and live readings are gathered concurrently.
+    // Keep the only array private until the joined projection proves its order.
+    internal sealed class StagedReadings
+    {
+        private readonly TimberbornRetainedBodyObservation[] _states;
+
+        internal StagedReadings(int count, Func<int, TimberbornRetainedBodyObservation> read)
+        {
+            _states = new TimberbornRetainedBodyObservation[count];
+            for (int i = 0; i < count; i++) _states[i] = read(i);
+        }
+
+        internal TimberbornOwnedRestoreObservation Pair(TimberbornInitialWorldCapture world,
+            Action<int, TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations> requireOrder)
+        {
+            if (_states.Length != world.Bodies.Count)
+                throw new InvalidOperationException("Rebuilt lifecycle readings differ from the projected body count.");
+            var bodies = world.BodyRows;
+            var roles = (world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.")).Rows;
+            List<int>? remnants = null;
+            for (int i = 0; i < _states.Length; i++)
+            {
+                var body = bodies[i];
+                var declarations = roles[i];
+                requireOrder(i, body, declarations);
+                RequireReading(body, declarations, _states[i]);
+                if (_states[i].IsTreeRemnant) (remnants ??= new()).Add(i);
+            }
+            return new(world, _states, remnants?.ToArray() ?? Array.Empty<int>());
+        }
     }
 
     internal TimberbornInventoryDeclarationCapture InventoryDeclarations { get; }
     internal TimberbornInitialWorldCapture CurrentWorld { get; }
     internal IReadOnlyList<TimberbornInitialMaterialBody> RetainedBodies { get; }
-    // Both constructors own the array. Keep the collection view for retained
+    // Only private storage backs the published view. Keep the collection view for retained
     // observations and read the same rows directly during settlement-wide checks.
     private readonly TimberbornRetainedBodyObservation[] _states;
     private readonly int[] _remnantSlots;

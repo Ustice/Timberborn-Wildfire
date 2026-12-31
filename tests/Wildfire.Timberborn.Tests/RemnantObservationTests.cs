@@ -33,6 +33,51 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void StagedRebuildPublishesOnlyTheOriginalReadingsInVerifiedOrder()
+    {
+        var world = ObserveBodies([Tree(C, 5), Tree(A, 3), Tree(B, 4)]).CurrentWorld;
+        var live = new TimberbornOwnedRestoreObservation(world, (body, roles) => body.EntityId == B
+            ? new(roles, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, null, false, true, false)
+            : new(roles, null, false, true, null, false, false, false));
+
+        var source = live.States.ToArray();
+        int sampled = 0;
+        var staged = new TimberbornOwnedRestoreObservation.StagedReadings(source.Length, i =>
+        {
+            Assert.Equal(sampled++, i);
+            return source[i];
+        });
+        Array.Reverse(source);
+        int paired = 0;
+        var rebuilt = staged.Pair(world, (i, body, roles) =>
+        {
+            Assert.Equal(paired++, i);
+            Assert.Same(world.Bodies[i], body);
+            Assert.Same(live.InventoryDeclarations.Rows[i], roles);
+        });
+        Assert.Equal(3, sampled);
+        Assert.Equal(3, paired);
+        Assert.True(rebuilt.SameReadings(live));
+        Assert.True(rebuilt.SharesRemnants(live));
+        Assert.Same(rebuilt.States, ((System.Collections.ICollection)rebuilt.States).SyncRoot);
+        Assert.Throws<InvalidOperationException>(() => staged.Pair(world, (_, _, _) => throw new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void StagedRebuildRejectsWrongCountOrderOrEquivalentButUnverifiedDeclarations()
+    {
+        var world = ObserveBodies([Tree(A, 3), Tree(B, 4)]).CurrentWorld;
+        var live = new TimberbornOwnedRestoreObservation(world, (_, roles) =>
+            new(roles, null, false, true, null, false, false, false));
+        Reject(new(1, i => live.States[i]));
+        Reject(new(2, i => live.States[1 - i]));
+        Reject(new(2, i => new(world.Bodies[i].EntityId, null, false, true, live.States[i].Inventories)));
+
+        void Reject(TimberbornOwnedRestoreObservation.StagedReadings staged) =>
+            Assert.Throws<InvalidOperationException>(() => staged.Pair(world, static (_, _, _) => { }));
+    }
+
+    [Fact]
     public void MovingTheOnlyRemnantToAnotherOwnerInvalidatesReuse()
     {
         var world = ObserveBodies([Tree(A, 3), Tree(B, 4), Tree(C, 5)]).CurrentWorld;
