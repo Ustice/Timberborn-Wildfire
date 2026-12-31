@@ -8,8 +8,8 @@ internal readonly record struct NativePlantState(TimberbornInitialCaptureExclusi
     internal TimberbornRetainedBodyObservation Observe(TimberbornBodyInventoryDeclarations declarations,
         TimberbornRetainedBodyObservation? previous)
     {
-        if (previous is not null && ReferenceEquals(previous.Inventories, declarations.Declarations) &&
-            previous.EntityId == declarations.EntityId && previous.InitialGrowthProgress == Growth &&
+        if (previous is not null && ReferenceEquals(previous.InventoryRow, declarations) &&
+            previous.InitialGrowthProgress == Growth &&
             previous.IsDead == IsDead && previous.Exclusion == Exclusion &&
             previous.SupportsRetainedTreeMaterial == Tree && previous.SupportsRetainedFieldPlantMaterial == FieldPlant &&
             previous.SupportsEmptyTreeRemnant == Empty && previous.SupportsHarvestedTreeStock == Harvested)
@@ -40,13 +40,13 @@ internal sealed class TimberbornRetainedBodyObservation
         SupportsRetainedFieldPlantMaterial = supportsRetainedFieldPlantMaterial;
         SupportsEmptyTreeRemnant = supportsEmptyTreeRemnant;
         SupportsHarvestedTreeStock = supportsHarvestedTreeStock;
-        EntityId = declarations.EntityId;
+        InventoryRow = declarations;
         Exclusion = exclusion;
         IsDead = isDead;
         SupportsRetainedTreeMaterial = supportsRetainedTreeMaterial;
-        Inventories = declarations.Declarations;
     }
-    internal Guid EntityId { get; }
+    internal TimberbornBodyInventoryDeclarations InventoryRow { get; }
+    internal Guid EntityId => InventoryRow.EntityId;
     internal TimberbornInitialCaptureExclusion? Exclusion { get; }
     internal bool IsTreeRemnant => Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover;
     internal bool? IsDead { get; }
@@ -55,7 +55,7 @@ internal sealed class TimberbornRetainedBodyObservation
     internal bool SupportsRetainedFieldPlantMaterial { get; }
     internal bool SupportsEmptyTreeRemnant { get; }
     internal bool SupportsHarvestedTreeStock { get; }
-    internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories { get; }
+    internal IReadOnlyList<TimberbornInventoryDeclaration> Inventories => InventoryRow.Declarations;
     internal bool SameReadings(TimberbornRetainedBodyObservation other) => SameMaterialReadings(other) && InitialGrowthProgress == other.InitialGrowthProgress;
     // A newly dead but still standing plant keeps its identity. RequireSupported
     // independently checks the new evidence, and fresh eligibility is recomputed.
@@ -93,7 +93,7 @@ internal sealed class TimberbornOwnedRestoreObservation
         _states = readings;
         _remnantSlots = Enumerable.Range(0, readings.Length).Where(i => readings[i].IsTreeRemnant).ToArray();
         States = new PublishedRows<TimberbornRetainedBodyObservation>(_states);
-        InventoryDeclarations = new(readings.Select(state => new TimberbornBodyInventoryDeclarations(state.EntityId, state.Inventories)));
+        InventoryDeclarations = TimberbornInventoryDeclarationCapture.FromOrdered(readings, static state => state.InventoryRow);
     }
     // The current-world capture has already sorted and validated the complete body
     // set and its declarations. A restore can have a different retained set and
@@ -116,7 +116,7 @@ internal sealed class TimberbornOwnedRestoreObservation
             var body = bodies[i];
             var declarations = roles[i];
             var state = observe(i, body, declarations);
-            RequireReading(body, declarations, state);
+            RequireReading(declarations, state);
             _states[i] = state;
             if (state.IsTreeRemnant) (remnants ??= new()).Add(i);
         }
@@ -134,10 +134,12 @@ internal sealed class TimberbornOwnedRestoreObservation
         States = new PublishedRows<TimberbornRetainedBodyObservation>(states);
     }
 
-    private static void RequireReading(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations,
+    // The world has already paired each body with its immutable declaration row.
+    // Its identity proves both the owner and the exact inventory list, even when empty.
+    private static void RequireReading(TimberbornBodyInventoryDeclarations declarations,
         TimberbornRetainedBodyObservation state)
     {
-        if (state.EntityId != body.EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
+        if (!ReferenceEquals(state.InventoryRow, declarations))
             throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
     }
 
@@ -166,7 +168,7 @@ internal sealed class TimberbornOwnedRestoreObservation
                 var body = bodies[i];
                 var declarations = roles[i];
                 requireOrder(i, body, declarations);
-                RequireReading(body, declarations, _states[i]);
+                RequireReading(declarations, _states[i]);
                 if (_states[i].IsTreeRemnant) (remnants ??= new()).Add(i);
             }
             return new(world, _states, remnants?.ToArray() ?? Array.Empty<int>());

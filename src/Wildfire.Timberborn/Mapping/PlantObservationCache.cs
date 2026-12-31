@@ -5,13 +5,11 @@ namespace Wildfire.Timberborn.Mapping;
 internal struct PlantObservationCache
 {
     private TimberbornInitialMaterialBody? _standing;
-    private TimberbornBodyInventoryDeclarations? _roles;
     private TimberbornRetainedBodyObservation? _last;
 
     internal TimberbornRetainedBodyObservation Observe(NativePlantState state, TimberbornBodyInventoryDeclarations roles)
     {
         _standing = null;
-        _roles = null;
         return _last = state.Observe(roles, _last);
     }
 
@@ -20,8 +18,8 @@ internal struct PlantObservationCache
     internal TimberbornRetainedBodyObservation? ObserveStanding(TimberbornInitialMaterialBody body,
         TimberbornBodyInventoryDeclarations roles, float? growth, bool dead)
     {
-        if (ReferenceEquals(_standing, body) && ReferenceEquals(_roles, roles) &&
-            _last is { } prior && prior.InitialGrowthProgress == growth && prior.IsDead == dead)
+        if (ReferenceEquals(_standing, body) && _last is { } prior && ReferenceEquals(prior.InventoryRow, roles) &&
+            prior.InitialGrowthProgress == growth && prior.IsDead == dead)
             return prior;
 
         if (body.Shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop)) return null;
@@ -30,7 +28,6 @@ internal struct PlantObservationCache
         var state = new NativePlantState(null, dead, tree, growth, FieldPlant: !tree, Empty: false, Harvested: false);
         _last = state.Observe(roles, _last);
         _standing = body;
-        _roles = roles;
         return _last;
     }
 }

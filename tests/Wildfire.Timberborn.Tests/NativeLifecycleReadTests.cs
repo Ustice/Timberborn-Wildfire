@@ -29,8 +29,12 @@ public sealed class NativeLifecycleReadTests
         Assert.Same(roles, observation.InventoryDeclarations);
         Assert.Same(world.Bodies, observation.RetainedBodies);
         Assert.Equal("Fruit", Assert.Single(observation.States.Single(s => s.EntityId == east.EntityId).Inventories).ComponentName);
-        var snapshot = new TimberbornOwnedRestoreObservation(world, world.Bodies, observation.States);
+        var snapshot = new TimberbornOwnedRestoreObservation(world, world.Bodies.Reverse(), observation.States.Reverse());
         Assert.True(snapshot.SameReadings(observation));
+        Assert.NotSame(roles, snapshot.InventoryDeclarations);
+        for (int i = 0; i < roles.Bodies.Count; i++)
+            Assert.Same(roles.Bodies[i], snapshot.InventoryDeclarations.Bodies[i]);
+
         Assert.Throws<InvalidOperationException>(() => new TimberbornOwnedRestoreObservation(world,
             (body, _) => Observe(body, new(body.EntityId, []))));
     }
