@@ -54,8 +54,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         BodyRead ReadBodies()
         {
             trace?.BeginBodyCheck();
-            BodyRead? result = previous is not null && previous.History.Matches(historicalIds)
-                ? RefreshProjection(previous, prefix, out refreshed) : null;
+            BodyRead? result = previous is null ? null
+                : RefreshProjection(previous, historicalIds, prefix, out refreshed);
             result ??= CaptureBodies(grid, historicalIds, prefix);
             trace?.EndBodyCheck();
             return result;
@@ -302,16 +302,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     // Only the initial walk can replace readings. A missed check leaves
     // the verified prefix available for a full capture in this same scope.
-    private NativeProjection? RefreshProjection(NativeProjection projection, CheckedBodies? prefix, out int refreshed)
+    private NativeProjection? RefreshProjection(NativeProjection projection, IReadOnlyList<Guid> historicalIds,
+        CheckedBodies? prefix, out int refreshed)
     {
         refreshed = 0;
-        if (!SameMembers(projection))
+        // A change in ownership or an excluded entity can force admission even
+        // when the list is unchanged. Recheck surviving bindings on every such
+        // rebuild. CaptureBodies still decides membership against fresh history.
+        if (!projection.History.Matches(historicalIds) || !SameMembers(projection) || !projection.OtherEntities.Matches())
         {
-            // Still rebuild membership and admit every changed slot independently.
             prefix?.CheckBeforeRebuild();
             return null;
         }
-        if (!projection.OtherEntities.Matches()) return null;
 
         var bindings = prefix?.CheckCurrent();
         var bodies = projection.Bodies;
