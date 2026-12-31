@@ -14,6 +14,7 @@ public sealed partial class WardenElevatedTargetTests
         private readonly object _selector;
         private readonly object _safety;
         internal readonly int FireIndex;
+        internal int? OtherDeck { get; init; }
         internal int MeshQueries;
         internal int TerrainQueries;
         internal int PathQueries;
@@ -38,7 +39,7 @@ public sealed partial class WardenElevatedTargetTests
                 for (int x = 2; x <= 6; x++)
                     if (Math.Abs(x - 4) + Math.Abs(y - 4) is 1 or 2)
                         _cells[_grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
-            bool OnMesh(object p) => Coordinate(p, "y") == deck && (onlyStop is not { } stop ||
+            bool OnMesh(object p) => (Coordinate(p, "y") == deck || Coordinate(p, "y") == OtherDeck) && (onlyStop is not { } stop ||
                 Coordinate(p, "x") == stop.X + .5f && Coordinate(p, "z") == stop.Z + .5f);
             var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
             {
@@ -284,9 +285,9 @@ public sealed partial class WardenElevatedTargetTests
         private static object Part(object value, string property) =>
             value.GetType().GetProperty(property)!.GetValue(value)!;
 
-        internal bool Find(out object? target)
+        internal bool Find(out object? target, float startHeight = 1)
         {
-            var start = Vector(1.5f, 1, 1.5f);
+            var start = Vector(1.5f, startHeight, 1.5f);
             object?[] args = [start, start, null];
             var found = (bool)_selector.GetType().GetMethod("TryFindTarget")!.Invoke(_selector, args)!;
             target = args[2];

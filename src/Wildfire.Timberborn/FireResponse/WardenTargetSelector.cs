@@ -127,10 +127,9 @@ public sealed class WardenTargetSelector
         var column = new ThrowingColumn(_field, fire.Position);
         foreach (var ring in ApproachRings)
         {
-            SortStops(from, column, ring);
             Vector3? best = null;
             double shortest = double.PositiveInfinity;
-            foreach (var candidate in _stops)
+            foreach (var candidate in OrderedStops(from, column, ring))
             {
                 // A path cannot beat a shorter straight line.
                 if (candidate.LowerBound >= shortest) break;
@@ -138,6 +137,9 @@ public sealed class WardenTargetSelector
                 double? path = ApproachDistance(from, candidate.Stop, out var obstruction);
                 if (obstruction is { } hit) obstructed ??= new(new(fire.Index, candidate.Stop), hit);
                 if (path is not double distance || distance >= shortest) continue;
+                // A straight walk to the nearest stop settles this ring
+                // without searching for decks higher up the fire column.
+                if (distance <= candidate.LowerBound) return candidate.Stop;
                 best = candidate.Stop;
                 shortest = distance;
             }
@@ -146,21 +148,25 @@ public sealed class WardenTargetSelector
         return null;
     }
 
-    private void SortStops(Vector3 from, ThrowingColumn column, Vector3[] ring)
+    private IEnumerable<(Vector3 Stop, double LowerBound)> OrderedStops(Vector3 from, ThrowingColumn column, Vector3[] ring)
     {
         var start = FireSafetyField.Point(from);
+        var nearest = column.Nearest(from, ring);
         _stops.Clear();
         foreach (var stop in column.Stops(ring))
         {
             // Keep unsupported upper floors out of the Warden's distance sort.
             if (stop.y > column.FireHeight && !_field.OnMesh(stop)) continue;
-            _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
+            double bound = start.DistanceTo(FireSafetyField.Point(stop));
+            if (stop.Equals(nearest)) yield return (stop, bound);
+            else _stops.Add((stop, bound, _stops.Count));
         }
         _stops.Sort(static (a, b) =>
         {
             int byDistance = a.LowerBound.CompareTo(b.LowerBound);
             return byDistance != 0 ? byDistance : a.Order.CompareTo(b.Order);
         });
+        foreach (var candidate in _stops) yield return (candidate.Stop, candidate.LowerBound);
     }
 
     // A volunteer can still defend the edge of a moving incident. Check the bell’s
@@ -339,6 +345,28 @@ public sealed class WardenTargetSelector
         }
 
         public float FireHeight => _fire.y;
+
+        // The same offsets repeat on each floor. Pick the closest possible
+        // floor, breaking half-level ties toward the fire as Stops does.
+        // A roof, map edge or missing deck may keep this stop out entirely.
+        public Vector3 Nearest(Vector3 from, Vector3[] ring)
+        {
+            double floor = from.y > _fire.y ? Math.Ceiling(from.y - .5) : Math.Floor(from.y + .5);
+            var center = _fire;
+            center.y = (float)Math.Max(Math.Max(0, _fire.y - VerticalReach), floor);
+            var start = FireSafetyField.Point(from);
+            var nearest = center + ring[0];
+            double best = start.DistanceTo(FireSafetyField.Point(nearest));
+            for (int i = 1; i < ring.Length; i++)
+            {
+                var stop = center + ring[i];
+                double distance = start.DistanceTo(FireSafetyField.Point(stop));
+                if (distance >= best) continue;
+                nearest = stop;
+                best = distance;
+            }
+            return nearest;
+        }
 
         private bool OpenAbove(int level)
         {
