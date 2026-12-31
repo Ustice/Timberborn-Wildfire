@@ -1,7 +1,34 @@
+using System.Security.Cryptography;
+
 namespace Wildfire.Core.Tests;
 
 public sealed class TimberbornReleaseIconBindingTests
 {
+    [Fact]
+    public void EmbeddedArtworkMatchesRuntimeTextures()
+    {
+        string[] textures =
+        [
+            "WildfireAshGround2048.png", "WildfireAshMask2048Levels.png",
+            "WildfireFertilizeToolIcon.png", "WildfireIgniteToolCursorLarge.png",
+            "WildfireIgniteToolCursorSmall.png", "WildfireIgniteToolIcon.png"
+        ];
+        const string prefix = "Wildfire.Timberborn.Assets.";
+        var assembly = typeof(TimberbornFertilizeToolButtonResources).Assembly;
+        var embedded = assembly.GetManifestResourceNames()
+            .Where(name => name.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(textures.Select(name => prefix + name).Order(StringComparer.Ordinal),
+            embedded.Order(StringComparer.Ordinal));
+
+        string assets = Path.Combine(FindRepoRoot(), "src", "Wildfire.Timberborn", "Assets");
+        foreach (string file in textures)
+        {
+            using var source = File.OpenRead(Path.Combine(assets, file));
+            using var shipped = assembly.GetManifestResourceStream(prefix + file)!;
+            Assert.Equal(SHA256.HashData(source), SHA256.HashData(shipped));
+        }
+    }
+
     [Fact]
     public void FertilizeToolbarButtonsRegisterWildfireOwnedEmbeddedIconResource()
     {

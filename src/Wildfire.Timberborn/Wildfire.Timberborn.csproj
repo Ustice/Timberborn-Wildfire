@@ -441,10 +441,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Blueprints\**\*.blueprint.json" />
-    <EmbeddedResource Include="Assets\WildfireAshOverlay4096.png" />
     <EmbeddedResource Include="Assets\WildfireAshGround2048.png" />
     <EmbeddedResource Include="Assets\WildfireAshMask2048Levels.png" />
-    <EmbeddedResource Include="Assets\WildfireAshMask4096Levels.png" />
     <EmbeddedResource Include="Assets\WildfireIgniteToolIcon.png" />
     <EmbeddedResource Include="Assets\WildfireFertilizeToolIcon.png" />
     <EmbeddedResource Include="Assets\WildfireIgniteToolCursorLarge.png" />

@@ -8,7 +8,7 @@ This inventory traces the Mac tester package to the original models, sounds and 
 - [FireSounds.cs](../../src/Wildfire.Timberborn/Audio/FireSounds.cs) synthesizes the crackle, roar, wind gusts, spray and cough from original code when the world loads. No recorded samples or additional sound files ship.
 - Four Mac bundles and their manifests contain the fire simulation, diagnostic text, ash overlay and fire effects. The manifests list only Wildfire-generated inputs and no additional bundle dependencies. See the [shader sources](../../src/Wildfire.Unity).
 - Nine building meshes and six equipment meshes use native materials supplied by Timberborn. The [export notes](../../art/fire-response/GAME-ASSETS.md) identify Mechanistry’s Timbermesh exporter. The [equipment test](../../tests/response-materials.test.ts) matches the six attachments to the adult blueprint.
-- Six building sprites, five goods sprites and five status sprites ship with metadata. Their [source check](#sprite-sources) covers every PNG in the mod.
+- Six building sprites, five goods sprites and five status sprites ship with metadata. The [source check](#sprite-sources) covers all 16 PNGs in `Data/Sprites`. The game also reads [six images from the assembly](#embedded-images).
 - The rest includes Timberborn blueprint data, localization and the mod manifest. Keep exported game references, development fixtures and the art preview mod out of the distribution. Keep game reference assets outside the code license.
 
 ## Checking the artwork
@@ -35,7 +35,17 @@ Eleven sprites come from SVGs at their intrinsic dimensions. For the five layere
 | Burned paw, burning structure and coughing | `status-burned.png`, `status-burning.png` and `status-coughing.png` from [7b29c127](https://github.com/Ustice/Timberborn-Wildfire/commit/7b29c1271d147529e376a7bf1feb48927b2c561d). All three carry the title “Status icon template”. The same change added the [Affinity document](../../image-templates/status-icon.afphoto) and [PSD](../../image-templates/status-icon.psd). |
 | Fertile and contaminated ash | `FertileAshIcon.png` and `ContaminatedAshIcon.png` from [b63dd9bb](https://github.com/Ustice/Timberborn-Wildfire/commit/b63dd9bb22ea7dcaab153da5e00dfa7f8c3f1eb0), alongside the [ash artwork](../../image-templates/ash-types.afphoto) and [PSD](../../image-templates/ash-types.psd) |
 
-The status template references Timberborn’s Hunger, Exhaustion and CultivationHalted icons. Matching the exported PNGs leaves the origin of individual layers unresolved. Before a public Workshop release, confirm which imported layers appear in the final status and ash icons.
+The status template embeds copies of Timberborn’s Hunger, Exhaustion and CultivationHalted PNGs. The outer ring and warning mark in the three exported status sprites closely match the PSD layers. Those layers in turn closely resemble the Hunger ring and CultivationHalted mark. The ash template contains an image with the same alpha channel as Timberborn’s Dirt icon. The final ash silhouettes match the combined PSD layers to within four pixels at 50% opacity.
+
+Before a public Workshop release, review reuse of those shapes and the contamination symbol with Mechanistry. Similarity alone cannot establish which pixels came from the game.
+
+## Embedded images
+
+The [assembly test](../../tests/Wildfire.Timberborn.Tests/TimberbornReleaseIconBindingTests.cs) checks the full PNG inventory in `Wildfire.Timberborn.dll` and compares each image’s SHA-256 with its [source file](../../src/Wildfire.Timberborn/Assets). The 4096-pixel ash studies stay in the repository.
+
+- The ash renderer reads the 2048-pixel ground texture (`95756c83`) and level mask (`ab470741`).
+- The ignition tool uses the torch icon (`4bc53f9b`) and two cursor sizes (`75bb949b`).
+- The fertilizer icon (`048696f3`) matches [the menu export](../../menu-crops-fertilize.png). Its [Affinity document](../../image-templates/Fertilize.afphoto) contains a copy of Timberborn’s CancelToolIcon. Its presence in the document does not establish that it appears in the export.
 
 ## Workshop gallery
 

@@ -1,6 +1,6 @@
 # Wildfire credits
 
-Jason Kleinberg ([Ustice](https://github.com/Ustice)) developed Wildfire with OpenAI’s Codex. Wildfire is a community mod for Mechanistry’s Timberborn. The game provides the engine integration, base models, materials and interface seen alongside the mod in the gameplay screenshots.
+Jason Kleinberg ([Ustice](https://github.com/Ustice)) developed Wildfire with OpenAI’s Codex. Wildfire is a community mod for Mechanistry’s Timberborn. The game provides the engine integration, base models, materials and interface seen alongside the mod in the gameplay screenshots. Mechanistry’s Timberborn status and goods icons informed Wildfire’s status frames, warning mark and ash icons.
 
 Wildfire adds a fire simulation, smoke effects, procedural sounds and [fire response models](https://github.com/Ustice/Timberborn-Wildfire/blob/main/art/fire-response/README.md). The models use Mechanistry’s Timbermesh exporter for Blender. The game supplies its own assemblies. The Mac and Windows playtests include the two Wildfire assemblies, compiled Unity bundles and mod data. The exporter and development tools stay outside the download.
 
