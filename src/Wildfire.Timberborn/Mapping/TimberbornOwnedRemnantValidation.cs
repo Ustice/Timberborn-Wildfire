@@ -95,10 +95,11 @@ internal static class TimberbornOwnedRemnantValidation
     {
         var detached = new HashSet<Guid>();
         var states = observation.StateSpan;
+        var trees = new TimberbornOwnedConsequenceSnapshot.RemnantReader(history, observation.RemnantSlots.Length);
         foreach (int index in observation.RemnantSlots)
         {
             var remnant = states[index];
-            var (ownerIndex, profile, progress) = history.RequireRetainedTree(remnant.EntityId);
+            var (ownerIndex, profile, progress) = trees.ReadNext(remnant.EntityId);
             bool completedBurn = profile.Capacity > 0 && progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover &&
                 damageAt(ownerIndex, index) == profile.Capacity;

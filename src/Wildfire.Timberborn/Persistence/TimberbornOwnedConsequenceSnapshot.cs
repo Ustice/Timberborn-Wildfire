@@ -60,6 +60,8 @@ public sealed class OwnedConsequenceOwner
     public OwnedBodyRetention Retention { get; }
     public OwnedBodyAccountingProfile? Profile { get; }
     public TimberbornBurnDamageTargetKey TargetKey { get; }
+    internal bool TracksNaturalProgress => Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop;
+
     public OwnedConsequenceOwner(Guid entityId, NativeBurnTargetFamily family, OwnedBodyRetention retention, OwnedBodyAccountingProfile? profile)
     {
         if (entityId == Guid.Empty || family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop or
@@ -167,7 +169,7 @@ public sealed class TimberbornOwnedConsequenceSnapshot
             if (arrival.Retention != OwnedBodyRetention.RetainedBody || arrival.EntityId != witness.EntityId ||
                 arrival.Family != witness.Family || arrival.Profile!.SpecId != witness.SpecId)
                 throw new ArgumentException("A new live owner must match its native definition.");
-            if (arrival.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
+            if (arrival.TracksNaturalProgress)
                 progress.Add(new(arrival.EntityId, 0, false, false, false, OwnedCharredPresentation.None));
         }
 
@@ -226,15 +228,50 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         return _owners[index];
     }
 
-    internal (int OwnerIndex, OwnedBodyAccountingProfile Profile, OwnedNaturalProgress Progress) RequireRetainedTree(Guid id)
+    // Remnants arrive in Guid order. With many stumps a single pass is cheaper
+    // than two binary searches per tree. Retired crops and trees still have
+    // progress rows, so both cursors advance through the original history.
+    internal ref struct RemnantReader
     {
-        var key = new HistoryKey(id);
-        int owner = _owners.AsSpan().BinarySearch(key);
-        int progress = _natural.AsSpan().BinarySearch(key);
-        if (owner < 0 || progress < 0 || _owners[owner] is not
-            { Family: NativeBurnTargetFamily.Tree, Retention: OwnedBodyRetention.RetainedBody, Profile: { } profile })
-            throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
-        return (owner, profile, _natural[progress]);
+        private readonly ReadOnlySpan<OwnedConsequenceOwner> _owners;
+        private readonly ReadOnlySpan<OwnedNaturalProgress> _natural;
+        private readonly bool _scan;
+        private int _owner;
+        private int _progress;
+
+        internal RemnantReader(TimberbornOwnedConsequenceSnapshot history, int count)
+        {
+            _owners = history.OwnerRows;
+            _natural = history.NaturalRows;
+            _owner = _progress = 0;
+            // On the farm replay a scan won at 50 owners per stump but lost
+            // at 100 on Mono. Keep binary search for sparse observations.
+            _scan = count > _owners.Length / 32;
+        }
+
+        internal (int OwnerIndex, OwnedBodyAccountingProfile Profile, OwnedNaturalProgress Progress) ReadNext(Guid id)
+        {
+            if (_scan)
+            {
+                while (_owner < _owners.Length && _owners[_owner].EntityId != id)
+                {
+                    if (_owners[_owner].TracksNaturalProgress) _progress++;
+                    _owner++;
+                }
+            }
+            else
+            {
+                var key = new HistoryKey(id);
+                _owner = _owners.BinarySearch(key);
+                _progress = _natural.BinarySearch(key);
+            }
+
+            if ((uint)_owner >= (uint)_owners.Length || (uint)_progress >= (uint)_natural.Length ||
+                _natural[_progress].EntityId != id || _owners[_owner] is not
+                { Family: NativeBurnTargetFamily.Tree, Retention: OwnedBodyRetention.RetainedBody, Profile: { } profile })
+                throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
+            return (_owner, profile, _natural[_progress]);
+        }
     }
 
     // These arrays are canonical by Guid. Walk them together, including retired
@@ -247,7 +284,7 @@ public sealed class TimberbornOwnedConsequenceSnapshot
             var owner = owners[i];
             if (i > 0 && owner.EntityId == owners[i - 1].EntityId)
                 throw new ArgumentException("Duplicate owned body identity.");
-            if (owner.Family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)) continue;
+            if (!owner.TracksNaturalProgress) continue;
             if (next == natural.Length || natural[next++].EntityId != owner.EntityId)
                 throw new ArgumentException("Natural history needs a unique canonical natural owner.");
         }

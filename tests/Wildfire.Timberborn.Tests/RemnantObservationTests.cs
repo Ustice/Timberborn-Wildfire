@@ -1,9 +1,54 @@
+using Wildfire.Timberborn.Consequences;
 using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class OwnedWorldAdvancementTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(128)]
+    public void RemnantsResolveAcrossNaturalAndNonNaturalHistoryGaps(int retiredBuildings)
+    {
+        using var f = new Fixture([Tree(A, 3)]);
+        var profile = Assert.Single(f.Save().OwnedMaterial!.History!.Owners).Profile!;
+        static Guid Id(int i) => new(i, 0, 0, new byte[8]);
+        static OwnedConsequenceOwner Retired(int i, NativeBurnTargetFamily family) =>
+            new(Id(i), family, OwnedBodyRetention.RetiredNativeOwner, null);
+        OwnedConsequenceOwner TreeOwner(int i) =>
+            new(Id(i), NativeBurnTargetFamily.Tree, OwnedBodyRetention.RetainedBody, profile);
+
+        var last = 5 + retiredBuildings;
+        OwnedConsequenceOwner[] owners =
+        [
+            TreeOwner(last), Retired(4, NativeBurnTargetFamily.Tree), Retired(3, NativeBurnTargetFamily.Stockpile),
+            Retired(2, NativeBurnTargetFamily.Crop), TreeOwner(1),
+            .. Enumerable.Range(5, retiredBuildings).Select(i => Retired(i, NativeBurnTargetFamily.Structure))
+        ];
+        var history = new TimberbornOwnedConsequenceSnapshot(owners,
+            [new(Id(last), 2, false, true, true, OwnedCharredPresentation.BurnedLeftover),
+             new(Id(4), 0, false, false, false, OwnedCharredPresentation.None),
+             new(Id(2), 0, false, false, false, OwnedCharredPresentation.None),
+             new(Id(1), 0, false, false, false, OwnedCharredPresentation.None)], []);
+
+        HashSet<Guid> Check(int second)
+        {
+            var world = ObserveBodies([Tree(Id(second), 4, false), Tree(Id(1), 3, false)]).CurrentWorld;
+            var observed = new TimberbornOwnedRestoreObservation(world, (_, roles) =>
+                new(roles, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, null, false, true, false));
+            return TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observed, history, (owner, body) =>
+            {
+                Assert.Equal((last - 1, 1), (owner, body));
+                return profile.Capacity;
+            });
+        }
+
+        Assert.Equal(Id(1), Assert.Single(Check(last)));
+        foreach (int invalid in new[] { 2, 3, 4, last + 1 })
+            Assert.Throws<NotSupportedException>(() => Check(invalid));
+    }
+
     [Fact]
     public void BothObservationPathsCheckEveryRemnantInCanonicalOwnerOrder()
     {
