@@ -8,6 +8,43 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeAshGrowthMappingTests
 {
     [Fact]
+    public void GrowthRechecksCurrentBlockComponentsEvenWhenTheCellIsStillOccupied()
+    {
+        var f = new NativeAshGrowthFixture();
+        var (blocks, _, upper) = Blocks(f);
+        var adapter = Adapter(f, blocks);
+        object cell = Coordinates(f, 1);
+        var lowerBlock = f.Call(blocks, "GetObjectsAt", cell)!;
+        var body = ((IEnumerable)lowerBlock).Cast<object>().First();
+        Assert.Equal(true, f.Call(adapter, "ContainsGrowable", cell, f.Growable));
+
+        f.AttachCache(body, upper);
+        Assert.Same(upper, Lookup(f, blocks, 1).First());
+        Assert.Equal(false, f.Call(adapter, "ContainsGrowable", cell, f.Growable));
+        Assert.Equal(true, f.Call(adapter, "ContainsGrowable", cell, upper));
+    }
+
+    [Fact]
+    public void EmptySoilDoesNotAllocateAnIteratorPerDeposit()
+    {
+        var f = new NativeAshGrowthFixture();
+        var (blocks, _, _) = Blocks(f);
+        var adapter = Adapter(f, blocks);
+        var requests = Requests(f, new int[1024]);
+        var grid = new FireGrid(1, 1, 4);
+        object Prepare() => f.Call(adapter, "Prepare", grid, .01f, requests)!;
+
+        Prepare();
+        Prepare();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var plan = Prepare();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(0, f.Get(f.Call(plan, "Apply")!, "CandidateGrowableCount"));
+        // Reflection and the prepared interval have a fixed cost.
+        Assert.True(bytes < 4096, $"Empty ash lookups allocated {bytes} bytes.");
+    }
+
+    [Fact]
     public void ActualNativeBlockLookupUsesExactZAndDeduplicatesTheSameComponentReference()
     {
         var f = new NativeAshGrowthFixture();

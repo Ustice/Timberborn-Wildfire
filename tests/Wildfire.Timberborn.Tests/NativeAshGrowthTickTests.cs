@@ -102,8 +102,9 @@ public sealed class NativeAshGrowthTickTests
             var blocks = NativePersistenceProxy.Create(f.T("Timberborn.BlockSystem", "IBlockService"), (m, _) =>
             {
                 Lookups++;
-                if (m.Name != "GetObjectsWithComponentAt") throw new NotSupportedException(m.Name);
-                return Array.CreateInstance(m.GetGenericArguments().Single(), 0);
+                if (m.Name != "GetObjectsAt") throw new NotSupportedException(m.Name);
+                var empty = f.New("Timberborn.BlockSystem", "WorldBlock");
+                return f.Get(empty, "BlockObjects");
             });
             var soil = new NativeAshGrowthSoilFixture(f);
             Adapter = Activator.CreateInstance(Mod("TimberbornGrowableAshGrowthAdapter"), NativeAshGrowthFixture.Flags, null, [blocks, soil.Indices, soil.Columns], null)!;

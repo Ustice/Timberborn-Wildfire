@@ -38,8 +38,11 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
             TimberbornAshGrowthRate.Validate(elapsedDays, request.GrowthMultiplier, 1);
             var (x, y, z) = grid.FromIndex(request.CellIndex);
             var coordinates = new Vector3Int(x, y, z);
-            foreach (var growable in _blocks.GetObjectsWithComponentAt<Growable>(coordinates))
+            // A farm can have thousands of deposits. Walk the native block list
+            // directly so empty soil needs no component iterator on each tick.
+            foreach (var block in _blocks.GetObjectsAt(coordinates))
             {
+                if (!block.TryGetComponent<Growable>(out var growable)) continue;
                 var body = growable.GetComponent<BlockObject>() ??
                     throw new InvalidOperationException("Ash growth candidate lacks its native block object.");
                 if (!TrySoilColumn(body, coordinates, out int column)) continue;
@@ -58,6 +61,15 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
             }
         }
         return new(this, elapsedDays, candidates.ToArray());
+    }
+
+    // Earlier growth callbacks can replace a plant in the same cell.
+    private bool ContainsGrowable(Vector3Int coordinates, Growable expected)
+    {
+        foreach (var block in _blocks.GetObjectsAt(coordinates))
+            if (block.TryGetComponent<Growable>(out var current) && ReferenceEquals(current, expected))
+                return true;
+        return false;
     }
 
     internal sealed record Candidate(Growable Growable, BlockObject Body, EntityComponent Entity, Guid Id,
@@ -85,8 +97,7 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
                 if (entity.EntityId != candidate.Id || !ReferenceEquals(candidate.Growable.GetComponent<EntityComponent>(), entity))
                     throw new InvalidOperationException("Ash growth ownership changed after preparation.");
                 if (!StillAtSoilBase(candidate)) continue;
-                if (!_source._blocks.GetObjectsWithComponentAt<Growable>(candidate.Coordinates)
-                    .Any(current => ReferenceEquals(current, candidate.Growable))) continue;
+                if (!_source.ContainsGrowable(candidate.Coordinates, candidate.Growable)) continue;
                 if (entity.Deleted || !entity.Initialized || !entity) continue;
                 if (entity.EntityId != candidate.Id || !ReferenceEquals(candidate.Growable.GetComponent<EntityComponent>(), entity))
                     throw new InvalidOperationException("Ash growth ownership changed during spatial revalidation.");
