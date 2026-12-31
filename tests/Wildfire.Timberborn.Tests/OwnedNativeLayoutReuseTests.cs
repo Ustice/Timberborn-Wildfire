@@ -227,14 +227,15 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.NotSame(original.Bodies, next.Bodies);
         foreach (var world in new[] { original, refreshed, next })
         {
-            var index = 0;
-            _ = new TimberbornOwnedRestoreObservation(world, (body, declarations) =>
+            var count = 0;
+            _ = new TimberbornOwnedRestoreObservation(world, (slot, body, declarations) =>
             {
-                Assert.Same(world.Bodies[index], body);
-                Assert.Same(world.InventoryDeclarations!.Bodies[index++], declarations);
+                Assert.Equal(count++, slot);
+                Assert.Same(world.Bodies[slot], body);
+                Assert.Same(world.InventoryDeclarations!.Bodies[slot], declarations);
                 return new(declarations, null, null, false, null, false, false, false);
             });
-            Assert.Equal(world.Bodies.Count, index);
+            Assert.Equal(world.Bodies.Count, count);
         }
         Assert.Same(original.Bodies[1], refreshed.Bodies[1]);
         Assert.True(original.SameReadings(ObserveBodies([Tree(A, 3), Tree(B, 4), Warehouse(7)]).CurrentWorld));

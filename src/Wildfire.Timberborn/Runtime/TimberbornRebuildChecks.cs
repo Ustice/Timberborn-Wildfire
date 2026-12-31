@@ -91,10 +91,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (_rebuiltStates is not null) return _rebuiltStates.Pair(current.World, RequireOrder);
 
-            int next = 0;
-            return new(current.World, (body, declarations) =>
+            return new(current.World, (i, body, declarations) =>
             {
-                int i = next++;
                 RequireOrder(i, body, declarations);
                 return ReadRebuilt(current.Bodies[i], current.Order.NativePositions[i]);
             });

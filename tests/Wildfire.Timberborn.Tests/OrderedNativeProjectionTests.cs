@@ -41,11 +41,7 @@ public sealed partial class OwnedWorldAdvancementTests
                     states[i] = new(ordered[i].Second, null, false, true, i / 4f, false, false, false);
             });
 
-        TimberbornOwnedRestoreObservation Bind()
-        {
-            int slot = 0;
-            return new(world, (_, _) => states[slot++]);
-        }
+        TimberbornOwnedRestoreObservation Bind() => new(world, (slot, _, _) => states[slot]);
 
         var observed = Bind();
         Assert.Same(states[2], observed.States[2]);

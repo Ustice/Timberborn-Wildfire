@@ -53,14 +53,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
 
         var walk = read.Walk ?? throw new InvalidOperationException("Missing guarded native walk.");
-        int index = 0;
         var current = read.Mixed ? walk.ObserveRebuild(read.Projection)
             : new TimberbornOwnedRestoreObservation(read.World, ReadValidated);
         return _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
 
-        TimberbornRetainedBodyObservation ReadValidated(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations)
+        TimberbornRetainedBodyObservation ReadValidated(int slot, TimberbornInitialMaterialBody body,
+            TimberbornBodyInventoryDeclarations declarations)
         {
-            int slot = index++;
             if (walk.Plants.Find(slot, body) is { } currentPlant) return currentPlant;
             var check = read.Projection.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))

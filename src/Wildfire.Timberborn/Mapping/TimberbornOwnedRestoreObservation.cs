@@ -100,6 +100,12 @@ internal sealed class TimberbornOwnedRestoreObservation
     // continues to use the independent constructor above.
     internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
         Func<TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
+        : this(world, (_, body, declarations) => observe(body, declarations)) { }
+
+    // Guarded reads use this world's slot, even when a rebuild has moved
+    // the body from a different position in the previous projection.
+    internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
+        Func<int, TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
         : this(world, new TimberbornRetainedBodyObservation[world.Bodies.Count], Array.Empty<int>())
     {
         var bodies = world.BodyRows;
@@ -109,7 +115,7 @@ internal sealed class TimberbornOwnedRestoreObservation
         {
             var body = bodies[i];
             var declarations = roles[i];
-            var state = observe(body, declarations);
+            var state = observe(i, body, declarations);
             RequireReading(body, declarations, state);
             _states[i] = state;
             if (state.IsTreeRemnant) (remnants ??= new()).Add(i);
