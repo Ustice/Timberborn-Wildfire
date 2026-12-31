@@ -1,4 +1,6 @@
+import base64
 import json
+import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -10,7 +12,7 @@ from rebuild import world
 
 
 def save(path, credit, paused, *, wheel="wheel", fan="fan", machine="load", workers=None,
-         missing=None):
+         missing=None, phase=None):
     entities = [
         {"Template": "Numbercruncher.IronTeeth", "Id": machine, "Components": {}},
         {"Template": "LargePowerWheel.IronTeeth", "Id": wheel,
@@ -27,8 +29,23 @@ def save(path, credit, paused, *, wheel="wheel", fan="fan", machine="load", work
         if i == 0 and missing:
             del parts[missing]
         entities.append({"Template": "BeaverAdult", "Id": f"actor-{i}", "Components": parts})
+    # Dispatches on the day 216 wheel save, then the resumed shaft.
+    update, tick = (50, 552) if paused else (166, 622)
+    if phase is None:
+        phase = 0 if paused else 2_000_000
     with ZipFile(path, "w") as archive:
-        archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": {"WildfireRuntime": {}}}))
+        archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": state(update, tick, phase)}))
+
+
+def state(update, tick, phase):
+    header = struct.pack("<7I", 4, 1, 128, 128, 33, tick, 2651073017)
+    snapshot = "WF\t2\nOWNED\t" + base64.b64encode(header).decode()
+    return dict(DayNightCycle=dict(DayNumber=216, DayProgress=update / 768),
+                WildfireRuntime=dict(Snapshot=snapshot, FirePhaseTicks=phase))
+
+
+def dispatches(first, count):
+    return "".join(f"{(i * 5 + 2) // 3}\t{first + i}\n" for i in range(1, count + 1))
 
 
 class FanDriveTest(TestCase):
@@ -40,6 +57,8 @@ class FanDriveTest(TestCase):
         self.after = self.trial / "after.timber"
         save(self.partial, 90, True)
         save(self.after, 180, False)
+        self.steps = self.trial / "player-dispatch.tsv"
+        self.steps.write_text(dispatches(552, 70))
         self.log = self.trial / "game.log"
         self.mode = self.trial / "fan"
         self.mode.write_text("resume")
@@ -68,7 +87,12 @@ class FanDriveTest(TestCase):
     def test_pause_and_resume_keep_the_fraction_even_when_supply_changes(self):
         self.mode.write_text("share")
         self.log.write_text(f"FAN start credit=0 rotor=(0,0,0)\n{self.shared} before=0 after=90\n{self.held}\n")
-        self.assertEqual(audit(self.trial, None), dict(before=0, after=90))
+        source = self.trial / "opening.timber"
+        with ZipFile(source, "w") as archive:
+            archive.writestr("world.json", json.dumps({"Entities": [], "Singletons": state(0, 522, 0)}))
+        self.steps.write_text(dispatches(522, 30))
+        self.assertEqual(audit(self.trial, source), dict(before=0, after=90))
+        self.steps.write_text(dispatches(552, 70))
         self.mode.write_text("resume")
         self.log.write_text(self.resumed)
         self.assertEqual(audit(self.trial, self.partial), dict(before=90, after=180))
@@ -76,6 +100,30 @@ class FanDriveTest(TestCase):
         self.log.write_text(boosted.replace("after=180", "after=236"))
         save(self.after, 236, False)
         self.assertEqual(audit(self.trial, self.partial), dict(before=90, after=236))
+
+    def test_same_fraction_cannot_hide_a_displaced_or_missing_fire_step(self):
+        steps = dispatches(552, 70)
+        for row in ("", "3\t554\n", "4\t554\n4\t554\n"):
+            self.steps.write_text(steps.replace("4\t554\n", row))
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "dispatch"):
+                audit(self.trial, self.partial)
+        self.steps.write_text(steps)
+        save(self.after, 180, False, phase=0)
+        with self.assertRaisesRegex(ValueError, "clock drifted"):
+            audit(self.trial, self.partial)
+
+    def test_motor_remainder_is_an_integer_even_when_the_amount_matches(self):
+        save(self.after, 180.0, False)
+        with self.assertRaisesRegex(ValueError, "fan fraction"):
+            audit(self.trial, self.partial)
+
+    def test_paused_power_and_reload_order_need_unambiguous_receipts(self):
+        first, held, stroke = self.resumed.splitlines()
+        for rows in [(held, first, stroke), (first, first, held, stroke),
+                     (first, held + "1", stroke), (first, held, held.replace("power=0", "power=545"), stroke)]:
+            self.log.write_text("\n".join(rows) + "\n")
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                audit(self.trial, self.partial)
 
     def test_resuming_requires_four_workers_inside_and_working_on_the_wheel(self):
         for change in (dict(workers=3), dict(missing="Worker"), dict(missing="Enterer"),
@@ -111,7 +159,7 @@ class FanDriveTest(TestCase):
         with self.assertRaisesRegex(ValueError, "paused wheel"):
             audit(self.trial, self.partial)
 
-    def test_fraction_requires_one_overloaded_stroke_and_four_stopped_steps(self):
+    def test_fraction_requires_one_overloaded_stroke_and_four_stopped_observations(self):
         for reason, change in [("Fraction", ("start credit=90", "start credit=0")),
                                ("share of power", ("power=545", "power=1000")),
                                ("overloaded wheel", ("supply=300", "supply=550")),

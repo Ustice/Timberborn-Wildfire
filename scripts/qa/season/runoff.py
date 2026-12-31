@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from ash_dawn import singletons
 from check import Reading, check_archive, check_package, digest, player_steps, require
+from fire_clock import Clock, check_clock
 from player_receipt import check_build
 
 AREA = 128 * 128
@@ -14,30 +15,6 @@ CELLS = tuple(i + AREA * 14 for i in POOLS)
 # Cell, units and contamination in washout order.
 DEPOSITS = ((CELLS[0], 2, 5), (CELLS[1], 1, 0), (CELLS[2], 3, 7))
 REMOVED = (2, 3, 6)
-
-
-class Clock(NamedTuple):
-    tick: int
-    phase: int
-    time: int
-
-
-def check_clock(start, checkpoints, events):
-    # A game update advances 0.6 seconds toward a one-second fire interval.
-    # Use the remainder from the actual save, including mid-washout reloads.
-    interval, update = 10_000_000, 6_000_000
-    require(0 <= start.phase < interval, "Invalid initial fire phase")
-    for clock in checkpoints:
-        elapsed = (clock.time - start.time) * update + start.phase
-        require(clock.time >= start.time and divmod(elapsed, interval) == (clock.tick - start.tick, clock.phase),
-                "Fire clock drifted during washout")
-    if events is None:
-        return
-    expected = []
-    for tick in range(start.tick + 1, checkpoints[-1].tick + 1):
-        due = (tick - start.tick) * interval - start.phase
-        expected.append(((due + update - 1) // update, tick))
-    require(events == expected, "Missing, repeated or mistimed fire completion")
 
 
 def water(state, count):

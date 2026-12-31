@@ -2402,7 +2402,12 @@ thousandths of rated power. Its first stroke leaves 146 thousandths.
 A second stroke at the same power leaves 292.
 
 The [saved drive check](fan_drive.py) follows the same wheel, fan and
-Numbercruncher through the pause. The stopped wheel must have released
+Numbercruncher through the pause. It checks the order of startup, stroke
+and hold, then matches every fire completion in `player-dispatch.tsv` to
+the saved tick and fractional fire time. Use the recorded update numbers
+because reloading the native day fraction can round down by one update.
+The opening observation counts toward the four held readings on resume.
+The stopped wheel must have released
 its crew. After restart, four workers must be assigned, inside and
 running the wheel's own job. New workers can supply a different amount
 of power. For a street without the Numbercruncher, keep checking

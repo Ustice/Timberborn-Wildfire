@@ -2,8 +2,9 @@
 import re
 from dataclasses import dataclass
 
-from check import require
-from rebuild import world
+from check import owned_field, player_steps, require
+from fire_clock import Clock, check_elapsed
+from rebuild import read_save, world
 from traffic import require_paths
 
 
@@ -30,7 +31,7 @@ def fan_credit(fan, stopped):
     parts = fan["Components"]
     require(parts.get("PausableBuilding", {}).get("Paused", False) is stopped, "Wrong saved fan state")
     credit = parts["Wildfire.SmokeFan"]["Fraction"]
-    require(0 <= credit < 1000, "Invalid fan fraction")
+    require(type(credit) is int and 0 <= credit < 1000, "Invalid fan fraction")
     return credit
 
 
@@ -87,31 +88,45 @@ def saved_drive(path):
     return drive.credit, drive.crew
 
 
-def audit_shortage(trial, source, log, *, resume):
-    shared = re.findall(r"^FAN shared supply=(\d+) demand=(\d+) fan=(\d+) load=(\d+) power=(\d+) "
-                        r"before=(\d+) after=(\d+)$", log, re.M)
-    require(len(shared) == 1, "Expected one shared stroke")
-    supply, demand, fan, load, power, before, after = map(int, shared[0])
+def shaft_save(path, update):
+    state, entities = read_save(path)
+    runtime = state["WildfireRuntime"]
+    _, tick, seed = owned_field(runtime["Snapshot"].splitlines(), 128)
+    require(state["DayNightCycle"]["DayNumber"] == 216 and seed == 2651073017, "Wrong shared wheel settlement")
+    return Clock(tick, runtime["FirePhaseTicks"], update), entities
+
+
+def shaft_receipts(log, initial, final, resume):
+    rows = [line for line in log.splitlines() if line.startswith(("FAN start ", "FAN held=", "FAN shared "))]
+    require(len(rows) == 3, "Expected one start, pause and shared stroke")
+    require(rows[0].startswith(f"FAN start credit={initial} "), "Fraction not restored at startup")
+    held, shared = rows[1:] if resume else (rows[2], rows[1])
+    stroke = re.fullmatch(r"FAN shared supply=(\d+) demand=(\d+) fan=(\d+) load=(\d+) power=(\d+) "
+                          r"before=(\d+) after=(\d+)", shared)
+    require(stroke and held == f"FAN held=4 credit={initial if resume else final} power=0",
+            "Expected one shared stroke and four stopped observations in order")
+    supply, demand, fan, load, power, before, after = map(int, stroke.groups())
     require(0 < supply < demand and fan == 50 and load == 500 and demand == fan + load,
             "Expected the fan and Numbercruncher on one overloaded wheel")
     require(power == round(supply * 1000 / demand), "Wrong share of power")
     partial = 2 * power % 1000
+    require(partial and (not resume or initial), "Missing partial stroke")
+    require(before == initial, "Fraction not restored")
+    require(final == after == (initial + partial) % 1000, "Unexpected stroke after load")
+
+
+def audit_shortage(trial, source, log, *, resume):
+    # Both checkpoints are taken on a fire completion. The player clock
+    # starts at zero on load, even when native DayProgress rounds down.
+    events = player_steps(trial)
+    opened, start = shaft_save(source, 0)
+    saved, end = shaft_save(trial / ("after.timber" if resume else "partial.timber"), events[-1][0])
+    drive = shared_drive(end, paused=not resume)
+    initial = 0
     if resume:
-        _, start = world(source)
-        _, end = world(trial / "after.timber")
         checkpoint = shared_drive(start, paused=True)
-        drive = shared_drive(end)
         require(drive.equipment == checkpoint.equipment, "Shared shaft equipment changed on reload")
         initial = checkpoint.credit
-    else:
-        _, end = world(trial / "partial.timber")
-        drive = shared_drive(end, paused=True)
-        initial = 0
-    final = drive.credit
-    require(partial and (not resume or initial), "Missing partial stroke")
-    require(before == initial and f"FAN start credit={initial} " in log, "Fraction not restored")
-    require(final == after == (initial + partial) % 1000, "Unexpected stroke after load")
-    held = f"FAN held=4 credit={initial if resume else final} power=0"
-    require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
-            "Expected one shared stroke and four stopped steps in order")
-    return dict(before=initial, after=final)
+    check_elapsed(opened, saved, events)
+    shaft_receipts(log, initial, drive.credit, resume)
+    return dict(before=initial, after=drive.credit)

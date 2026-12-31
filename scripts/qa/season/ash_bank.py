@@ -7,8 +7,8 @@ from ash_dawn import singletons
 from badtide import BADWATER, wet_cells
 from badtide_roots import soil_slot
 from check import Reading, check_archive, digest, observed_steps, require
+from fire_clock import Clock, check_clock
 from player_receipt import check_build
-from runoff import Clock, check_clock
 
 AREA = 128 * 128
 BANK = 36 + 128 * 46 + AREA * 5

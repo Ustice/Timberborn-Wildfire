@@ -5,14 +5,13 @@ import struct
 import sys
 from pathlib import Path
 
+from fire_clock import check_elapsed as check_elapsed
 from waterfalls import audit_post, compare_posts
 from plant_surfaces import check_surfaces, world as saved_world
 from check import Reading, check_archive, digest, observed_steps, require
 
 
 INPUTS = {row["seed"]: row for row in json.loads(Path(__file__).with_name("cooling-inputs.json").read_text())}
-GAME_TICK = 6_000_000
-FIRE_STEP = 10_000_000
 
 
 def active(cell, air):
@@ -56,16 +55,6 @@ def check_clock(start, opened, end, observed):
     require(opened.time-start.time == INPUTS[start.seed]["reloadOffset"], "Unexpected native clock on paused reload")
     require((opened.tick, opened.phase) == (start.tick, start.phase), "Reload changed fire time")
     check_elapsed(opened, end, observed)
-
-
-def check_elapsed(opened, end, observed):
-    require((end.tick-opened.tick)*FIRE_STEP + end.phase-opened.phase == (end.time-opened.time)*GAME_TICK,
-            "Lost simulation time")
-    expected = []
-    for tick in range(opened.tick+1, end.tick+1):
-        elapsed = (tick-opened.tick)*FIRE_STEP - opened.phase
-        expected.append(((elapsed+GAME_TICK-1)//GAME_TICK, tick))
-    require(observed == expected, "Fire dispatch shifted relative to game time")
 
 
 def spread_times(history, observed):

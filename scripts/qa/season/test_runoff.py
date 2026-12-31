@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from runoff import AREA, CELLS, POOLS, Clock, check_ash, check_clock, water
+from runoff import AREA, CELLS, POOLS, check_ash, water
 
 
 class RunoffTest(TestCase):
@@ -40,15 +40,3 @@ class RunoffTest(TestCase):
         for extra in (1 << 9, 7 << 12):
             with self.subTest(word=extra), self.assertRaisesRegex(ValueError, "packed ash"):
                 check_ash("", [extra], 6)
-
-    def test_saved_remainder_places_first_completion_on_second_update(self):
-        start = Clock(553, 2_000_000, 165939)
-        next_step = Clock(554, 4_000_000, 165941)
-        end = Clock(555, 0, 165942)
-        events = [(2, 554), (3, 555)]
-        check_clock(start, [next_step, end], events)
-        for changed in (events[1:], events + events[-1:], [(1, 554), (3, 555)]):
-            with self.subTest(events=changed), self.assertRaisesRegex(ValueError, "fire completion"):
-                check_clock(start, [next_step, end], changed)
-        with self.assertRaisesRegex(ValueError, "clock drifted"):
-            check_clock(start, [next_step._replace(phase=0), end], events)
