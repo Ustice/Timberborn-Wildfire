@@ -8,6 +8,8 @@ The [workspace](../../src/Wildfire.Timberborn/Beavers/ResidentSamples.cs) keeps 
 
 The [batch](../../src/Wildfire.Timberborn/Beavers/BeaverExposureBatch.cs) checks which residents have an active reaction or a remaining dose. A resident who was absent from the sample keeps their history. A resident seen in clear air can recover even beside flames or over tainted ash. If the same worker appears more than once, any respiratory exposure keeps the smoke penalty active.
 
+The [history](../../src/Wildfire.Timberborn/Beavers/BeaverExposureHistory.cs) records the order residents first received a decision. Reloading establishes that order from the first valid entry per resident in the save. The batch sorts only the residents recovering this step into callback order, so a plume does not require scanning every past resident.
+
 The dispatcher finishes selecting recoveries before it calls any native worker. It ranks new work after those callbacks finish. A nested dispatch gets its own batch. On return, the dispatcher clears the references and keeps the storage for another step.
 
 ## Who gets the next decision

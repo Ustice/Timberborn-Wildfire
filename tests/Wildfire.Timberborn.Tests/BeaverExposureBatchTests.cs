@@ -108,6 +108,45 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests(Xunit.Abstraction
         Assert.Equal(["b", "a"], actuator.RecoveredEntries.Select(entry => entry.BeaverId));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConflictingReportsPreserveRecoveryOrderAndKeepHeatSeparateFromSmoke(bool reverse)
+    {
+        var actuator = new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);
+        var dispatcher = new TimberbornBeaverFieldBehaviorDispatcher(actuator, new RecordingFireLogSink());
+        dispatcher.Dispatch(Snapshot([Classification("a", respiratory: 1), Classification("b", burn: 1),
+            Classification("c", respiratory: 1), Classification("d", respiratory: 1)]), 10);
+
+        // Heat continues b's reaction but lets a recover. Steam keeps c exposed.
+        var samples = new[] { Classification("d"), Classification("c"), Classification("b"),
+            Classification("a", burn: 1), Classification("b", burn: 1), Classification("c", steam: 1) };
+        if (reverse) Array.Reverse(samples);
+        dispatcher.Dispatch(Snapshot(samples), 11);
+        Assert.Equal(["a", "d"], actuator.RecoveredEntries.Select(entry => entry.BeaverId));
+
+        dispatcher.Dispatch(Snapshot([Classification("c"), Classification("b"), Classification("b", burn: 1)]), 12);
+        Assert.Equal(["a", "d", "c"], actuator.RecoveredEntries.Select(entry => entry.BeaverId));
+    }
+
+    [Fact]
+    public void RecoveryUsesTheFirstValidSavedEntryAndItsOriginalCallbackOrder()
+    {
+        var actuator = new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);
+        var dispatcher = new TimberbornBeaverFieldBehaviorDispatcher(actuator, new RecordingFireLogSink());
+        dispatcher.Dispatch(Snapshot([Classification("a", respiratory: 1), Classification("z", respiratory: 1)]), 1);
+        var snapshot = dispatcher.CaptureState();
+        var a = snapshot.Entries[0];
+        var z = snapshot.Entries[1];
+        dispatcher.RestoreState(snapshot with
+        {
+            Entries = [a with { PersistenceVersion = -1 }, z, a, z with { ConsecutiveExposedSamples = 99 }]
+        });
+        Assert.Equal([a, z], dispatcher.CaptureState().Entries);
+        dispatcher.Dispatch(Snapshot([Classification("a"), Classification("z")]), 2);
+        Assert.Equal([z, a], actuator.RecoveredEntries);
+    }
+
     [Fact]
     public void NewResidentsGoFirstEvenWhenPreviousDecisionsWereAtTickZero()
     {

@@ -10,8 +10,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 {
     private readonly ITimberbornBeaverFieldBehaviorActuator _actuator;
     private readonly ITimberbornFireLogSink _logSink;
-    private readonly Dictionary<string, State> _statesByBeaverId =
-        new(StringComparer.Ordinal);
+    private readonly BeaverExposureHistory _history = new();
     private BeaverExposureBatch? _spare;
     private BeaverExposureMetrics _metrics;
     private int _persistenceSaveCount;
@@ -31,15 +30,15 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     internal SmokeWarning NewSmokeReactions { get; private set; }
 
     internal IEnumerable<State> ActiveSmokeReactions =>
-        _statesByBeaverId.Values.Where(entry => entry.IsExposed && entry.ConsecutiveExposedSamples > 0 &&
+        _history.States.Where(entry => entry.IsExposed && entry.ConsecutiveExposedSamples > 0 &&
             entry.LastVariant is (Variant.Smoke or Variant.ToxicSmoke) && IsSlowdown(entry.LastAction));
 
     internal bool AppliedSlowdown(string id, uint tick) =>
-        _statesByBeaverId.TryGetValue(id, out var state) && state.IsExposed && state.LastDecisionTick == tick &&
+        _history.Find(id) is { } state && state.IsExposed && state.LastDecisionTick == tick &&
         IsSlowdown(state.LastAction);
 
     public TimberbornBeaverFieldBehaviorCounters Counters =>
-        _metrics.Snapshot(_statesByBeaverId.Count, _persistenceSaveCount, _persistenceLoadCount);
+        _metrics.Snapshot(_history.Count, _persistenceSaveCount, _persistenceLoadCount);
 
     public void Dispatch(TimberbornBeaverFieldExposureSnapshot exposure, uint? tick)
     {
@@ -62,12 +61,12 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         try
         {
             var samples = exposure.Classifications ?? Array.Empty<TimberbornBeaverFieldExposureClassification>();
-            batch.Collect(samples, _statesByBeaverId);
-            foreach (var prior in batch.Recoveries) Recover(prior, tick);
+            batch.Collect(samples, _history);
+            foreach (var prior in batch.Recoveries) Recover(prior.State, tick);
 
             // Unsupported and cooling residents never spend the application budget.
             int applied = 0;
-            var pending = batch.InDecisionOrder(_statesByBeaverId);
+            var pending = batch.InDecisionOrder(_history);
             for (int i = 0; i < pending.Count; i++)
             {
                 var decision = CreateDecision(pending[i].Sample, tick);
@@ -86,39 +85,21 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     public TimberbornBeaverFieldBehaviorSnapshot CaptureState()
     {
         _persistenceSaveCount++;
-        return new TimberbornBeaverFieldBehaviorSnapshot(
-            TimberbornBeaverFieldBehaviorSnapshot.CurrentPersistenceVersion,
-            _statesByBeaverId.Values
-                .OrderBy(static entry => entry.BeaverId, StringComparer.Ordinal)
-                .ToArray());
+        return _history.Capture();
     }
 
     public void RestoreState(TimberbornBeaverFieldBehaviorSnapshot? snapshot)
     {
         _persistenceLoadCount++;
         NewSmokeReactions = default;
-        _statesByBeaverId.Clear();
-        if (snapshot is null ||
-            snapshot.PersistenceVersion != TimberbornBeaverFieldBehaviorSnapshot.CurrentPersistenceVersion)
-        {
-            return;
-        }
-
-        snapshot.Entries
-            .Where(static entry =>
-                entry.PersistenceVersion == State.CurrentPersistenceVersion &&
-                !string.IsNullOrWhiteSpace(entry.BeaverId))
-            .GroupBy(static entry => entry.BeaverId, StringComparer.Ordinal)
-            .Select(static group => group.First())
-            .ToList()
-            .ForEach(entry => _statesByBeaverId[entry.BeaverId] = entry);
+        _history.Restore(snapshot);
     }
 
     public void Clear()
     {
         NewSmokeReactions = default;
         _spare = null;
-        _statesByBeaverId.Clear();
+        _history.Clear();
         _metrics = default;
         _actuator.Clear();
     }
@@ -126,7 +107,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     private bool ApplyDecision(Decision decision, bool budgetAvailable)
     {
         _metrics.Observed(decision, Options.ActiveFlameContactThreshold);
-        _statesByBeaverId.TryGetValue(decision.BeaverId, out var prior);
+        var prior = _history.Find(decision.BeaverId);
         if (decision.Tick is { } tick && prior is not null && tick >= prior.LastDecisionTick &&
             tick - prior.LastDecisionTick < Options.DecisionCooldownTicks)
         {
@@ -165,7 +146,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 
         try
         {
-            _statesByBeaverId[decision.BeaverId] = new State(
+            _history.Record(new State(
                 State.CurrentPersistenceVersion,
                 decision.BeaverId,
                 decision.Variant,
@@ -173,7 +154,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
                 decision.Tick ?? 0,
                 smoke,
                 heat,
-                IsExposed: true);
+                IsExposed: true));
             NewSmokeReactions = NewSmokeReactions.Include(decision, prior);
             _metrics.Applied(decision, previousSmoke, smoke, Options);
         }
@@ -197,7 +178,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
                 ConsecutiveExposedSamples = DecaySmoke(entry.ConsecutiveExposedSamples),
                 ConsecutiveFireHeatExposedSamples = DecayHeat(entry.ConsecutiveFireHeatExposedSamples),
             };
-            _statesByBeaverId[entry.BeaverId] = recovered;
+            _history.Record(recovered);
             _metrics.Recovered(entry, recovered, Options.SmokeCoughingThresholdSamples);
         }
         catch (Exception exception)
