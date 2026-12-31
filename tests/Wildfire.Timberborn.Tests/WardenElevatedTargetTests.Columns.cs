@@ -41,4 +41,37 @@ public sealed partial class WardenElevatedTargetTests
         Assert.Equal(expected, f.Coordinate(stop, "y"));
         Assert.Equal(1, f.PathQueries);
     }
+
+    [Fact]
+    public void AShortLoadedWalkNeedsNoRoofChecksForUncompetitiveStops()
+    {
+        var redirect = new Fixture(1, depth: 32);
+        Assert.True(redirect.Redirect(out _, shoreZ: 2.25f));
+        Assert.Equal(0, redirect.TerrainQueries);
+
+        var alternate = new Fixture(1, depth: 32);
+        Assert.NotNull(alternate.Reroute());
+        Assert.Equal(0, alternate.TerrainQueries);
+    }
+
+    [Theory]
+    [InlineData(null, true, 9)]
+    [InlineData(5, false, 4)]
+    public void AHighVolunteerStillChecksInterveningFloors(int? roof, bool open, int levels)
+    {
+        var f = new Fixture(1, depth: 32, deck: 10, roof: roof);
+        Assert.Equal(open, f.Redirect(out _, floor: 10, shoreZ: 2.25f));
+        Assert.Equal(levels, f.TerrainQueries);
+    }
+
+    [Theory]
+    [InlineData(null, 10)]
+    [InlineData(5, 1)]
+    public void GroundRouteDoesNotHideAShorterWalkOnTheVolunteersDeck(int? roof, int expectedDeck)
+    {
+        var f = new Fixture(1, depth: 32, deck: 1, roof: roof) { OtherDeck = 10 };
+        Assert.True(f.Redirect(out var target, floor: 10, shoreZ: 2.25f));
+        var stop = target!.GetType().GetProperty("Approach")!.GetValue(target)!;
+        Assert.Equal(expectedDeck, f.Coordinate(stop, "y"));
+    }
 }

@@ -99,15 +99,15 @@ internal sealed class VolunteerRoutes
     internal static Vector3? AlternateStop(FireSafetyField field, Vector3 origin, Vector3 current,
         Vector3 center, Vector3 previous)
     {
-        double shortest = double.PositiveInfinity;
+        var walk = new WardenTargetSelector.VolunteerWalk(current);
         Vector3? best = null;
-        foreach (var candidate in WardenTargetSelector.VolunteerStops(field, center, origin, FireBellStation.ResponseRange))
+        var stops = WardenTargetSelector.VolunteerStops(field, center, origin, FireBellStation.ResponseRange, walk);
+        foreach (var candidate in stops)
         {
-            if (candidate.Equals(previous) || (candidate - current).sqrMagnitude >= shortest * shortest) continue;
-            if (field.ThrowingDistance(current, candidate, out _) is not double distance || distance >= shortest) continue;
-            if (distance == 0) return candidate;
+            if (candidate.Equals(previous)) continue;
+            if (!walk.TryShorten(field.ThrowingDistance(current, candidate, out _))) continue;
+            if (walk.AtStop) return candidate;
             best = candidate;
-            shortest = distance;
         }
         return best;
     }

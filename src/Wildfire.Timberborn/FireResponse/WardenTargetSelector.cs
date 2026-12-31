@@ -177,18 +177,16 @@ public sealed class WardenTargetSelector
         if (!_field.TryObserve(out var field)) return false;
         RefreshFireTargets(field);
         _approachDistances.Clear();
-        double shortest = double.PositiveInfinity;
+        var walk = new VolunteerWalk(from);
         var redirect = new FireTargetSearch { Eligible = fire => HasStopInRange(fire, origin, range) };
         foreach (var fire in Nearby(from, station, range, redirect))
-        foreach (var approach in VolunteerStops(_field, fire.Position, origin, range))
+        foreach (var approach in VolunteerStops(_field, fire.Position, origin, range, walk))
         {
-            if ((approach - from).sqrMagnitude >= shortest * shortest) continue;
-            if (ApproachDistance(from, approach, out _) is not double distance || distance >= shortest) continue;
-            shortest = distance;
+            if (!walk.TryShorten(ApproachDistance(from, approach, out _))) continue;
             target = new WardenTarget(fire.Index, approach);
-            if (shortest == 0) return true;
+            if (walk.AtStop) return true;
         }
-        return double.IsFinite(shortest);
+        return walk.Found;
     }
 
     // The selected building can refresh every frame. Share the responder
@@ -317,14 +315,47 @@ public sealed class WardenTargetSelector
         return false;
     }
 
-    // Volunteers take the outer ring first at every height. Defer the native
-    // floor check to ThrowingDistance so we can reject distant stops first.
-    internal static IEnumerable<Vector3> VolunteerStops(FireSafetyField field, Vector3 fire, Vector3 origin, int range)
+    // Duty range stays centered on the workplace. For a loaded volunteer
+    // the shortest safe walk so far also limits the remaining search.
+    internal static IEnumerable<Vector3> VolunteerStops(FireSafetyField field, Vector3 fire, Vector3 origin,
+        int range, VolunteerWalk? walk = null)
     {
+        if (walk?.CanImproveAtOrAbove(fire, (int)fire.y - VerticalReach) == false) yield break;
         var column = new ThrowingColumn(field, fire, origin.y + range);
         foreach (var ring in ApproachRings)
-        foreach (var stop in column.Stops(ring))
-            if (InRange(stop, origin, range)) yield return stop;
+        foreach (var stop in column.Stops(ring, walk))
+            if (InRange(stop, origin, range) && (walk is null || walk.CanImprove(stop))) yield return stop;
+    }
+
+    internal sealed class VolunteerWalk
+    {
+        private readonly Vector3 _from;
+        private double _shortest = double.PositiveInfinity;
+
+        internal VolunteerWalk(Vector3 from) => _from = from;
+        internal bool Found => double.IsFinite(_shortest);
+        internal bool AtStop => _shortest == 0;
+
+        internal bool TryShorten(double? distance)
+        {
+            if (distance is not double length || length >= _shortest) return false;
+            _shortest = length;
+            return true;
+        }
+
+        internal bool CanImprove(Vector3 stop) => (stop - _from).sqrMagnitude < _shortest * _shortest;
+
+        // The square spanning all three rings extends upward to the sky.
+        // Its nearest point bounds every remaining walk, even from a high deck.
+        // Ties keep the earlier stop.
+        internal bool CanImproveAtOrAbove(Vector3 fire, int level)
+        {
+            if (!Found) return true;
+            return CanImprove(new Vector3(
+                Math.Clamp(_from.x, fire.x - ThrowRadius, fire.x + ThrowRadius),
+                Math.Max(_from.y, level),
+                Math.Clamp(_from.z, fire.z - ThrowRadius, fire.z + ThrowRadius)));
+        }
     }
 
     // All three rings drop water through the same column. Share clearance
@@ -381,15 +412,16 @@ public sealed class WardenTargetSelector
             return true;
         }
 
-        public IEnumerable<Vector3> Stops(Vector3[] ring)
+        public IEnumerable<Vector3> Stops(Vector3[] ring, VolunteerWalk? walk = null)
         {
             for (int below = 0; below <= VerticalReach && below <= _fire.y; below++)
             foreach (var offset in ring)
                 yield return _fire + offset - new Vector3(0, below, 0);
 
             if (!_field.TryObserve(out var observation)) yield break;
-            for (int z = (int)_fire.y + 1; z < observation.Depth && OpenAbove(z); z++)
+            for (int z = (int)_fire.y + 1; z < observation.Depth; z++)
             {
+                if (walk?.CanImproveAtOrAbove(_fire, z) == false || !OpenAbove(z)) yield break;
                 var level = new Vector3(_fire.x, z, _fire.z);
                 foreach (var offset in ring)
                 {
