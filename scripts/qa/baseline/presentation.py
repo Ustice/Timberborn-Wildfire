@@ -180,6 +180,9 @@ def crossings(previous, current, deltas):
         slow = "current" if b.timing.frame_ms >= 25 else "previous"
         groups[phase["speed"], phase["due"], slow].append(dict(
             priorFrameWait=b.prior_wait_ms - a.prior_wait_ms,
+            tickFrameWait=b.timing.wait_ms - a.timing.wait_ms,
+            gpuFrame=b.timing.gpu_ms - a.timing.gpu_ms,
+            presentGap=b.gap - a.gap,
             regularToScheduling=phase["regularToScheduling"],
             startToEndCallback=b.to_end_ms - a.to_end_ms,
             endCallbackToNextFrame=b.after_end_ms - a.after_end_ms,

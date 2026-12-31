@@ -56,11 +56,31 @@ class PresentationTests(unittest.TestCase):
         self.assertEqual(len(groups), 2)
         slow = next(g for g in groups if g["due"])
         self.assertEqual(slow, dict(speed=1, due=True, slowIn="current", count=3,
-                                    medianChangeMs=dict(priorFrameWait=0, regularToScheduling=4,
+                                    medianChangeMs=dict(priorFrameWait=0, tickFrameWait=0,
+                                                        gpuFrame=0, presentGap=0, regularToScheduling=4,
                                                         startToEndCallback=0, endCallbackToNextFrame=10,
                                                         cpuFrame=11)))
         faster = next(g for g in groups if not g["due"])
         self.assertEqual((faster["slowIn"], faster["medianChangeMs"]["cpuFrame"]), ("previous", -11))
+
+    def test_crossings_keep_tick_wait_separate_from_prior_wait_and_present_gap(self):
+        base = self.sample()
+        changes = [dict(speed=1, due=False, regularToScheduling=0)] * base.tick
+
+        def sample(cpu, wait, prior, gpu, gap):
+            timing = replace(base.timing, frame_ms=cpu, wait_ms=wait, gpu_ms=gpu)
+            return replace(base, timing=timing, prior_wait_ms=prior, gap=gap,
+                           after_end_ms=cpu - base.to_end_ms)
+
+        slow = sample(cpu=27, wait=11, prior=1, gpu=12, gap=22)
+        fast = sample(cpu=17, wait=3, prior=6, gpu=14, gap=23)
+        for before, after, sign in [(fast, slow, 1), (slow, fast, -1)]:
+            group, = crossings([before], [after], changes)
+            delta = group["medianChangeMs"]
+            self.assertEqual(delta["priorFrameWait"], -5 * sign)
+            self.assertEqual(delta["tickFrameWait"], 8 * sign)
+            self.assertEqual(delta["gpuFrame"], -2 * sign)
+            self.assertEqual(delta["presentGap"], -sign)
 
     def test_crossings_reject_different_ticks_or_unpaired_samples(self):
         frame = self.sample()

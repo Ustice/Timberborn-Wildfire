@@ -223,10 +223,15 @@ can still be slow.
 Read `medianChangeMs` as current minus previous at matching ticks.
 `startToEndCallback` and `endCallbackToNextFrame` split the CPU frame
 at the recorder’s end-of-frame callback. `regularToScheduling` falls
-within the first part. `priorFrameWait` is Unity’s reported main-thread
-Present wait one frame **before** the tick. Check whether pacing was
-already different then. A change after the callback alone cannot tell
-you what blocked the frame. Each median is independent.
+within the first part. Each median is independent.
+
+Compare Unity’s main-thread Present wait on the preceding frame
+(`priorFrameWait`) and the tick frame (`tickFrameWait`). A longer wait
+can accompany a longer tail even when GPU time (`gpuFrame`) falls.
+Unity gives no start time for the wait, so subtracting it
+from the tail would assume where it occurred. Use `presentGap` to check
+whether the interval between Present calls around the callback also grew.
+Those calls may belong to earlier frames. None measures time on screen.
 
 ### Does the next Present call make up the delay?
 
