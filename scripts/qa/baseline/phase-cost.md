@@ -24,7 +24,14 @@ interval containing a tick, breaking ties at the first occurrence. It
 shows both runs at the selected tick, once if they coincide. The
 collection count covers that interval. A long frame can also fall between ticks.
 
-To locate that frame, check `frameWindows.peakWindows`. At each speed it
+Use `collectionGaps` in the phase and resumed sweep reports to find every
+increase in the garbage collection counter, including gaps between ticks.
+Each run numbers its callback intervals from one. Equal `fromTick` and
+`toTick` mean no native tick advanced. `scheduledSteps` follows the saved
+fire clock. `gapMs` measures the whole interval. It cannot tell us how
+long the collection took or which code allocated the memory.
+
+For the longest Unity frames, check `frameWindows.peakWindows`. At each speed it
 selects each run’s longest Unity frame across the 95 complete windows
 and shows both runs at the same native tick. Ties go to the first
 occurrence. `frameOffset` counts frames from the tick frame (zero) to

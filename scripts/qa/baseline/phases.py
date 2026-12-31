@@ -127,11 +127,12 @@ if __name__ == "__main__":
         if windows is not None:
             windows["cpuFrameCrossings"] = presentation.crossings(control_frames, current_frames, deltas)
     if args.previous is not None:
-        compare_local(args.control, args.previous)
+        prior = compare_local(args.control, args.previous)
         previous = read(args.previous)
         require(windows is not None and (args.previous / "unity.tsv").is_file(),
                 "Build comparison requires Unity frame recordings")
         changes = differences(previous, b)
+        summary["collectionGaps"]["previous"] = prior["collectionGaps"]["wildfire"]
         comparison = build_comparison(read_windows(args.previous, 288), read_windows(args.wildfire, 288), changes)
         if current_frames is not None:
             prior_frames = presentation.read(args.previous)

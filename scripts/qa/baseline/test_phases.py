@@ -77,6 +77,21 @@ class PhaseTests(unittest.TestCase):
         self.assertEqual(sum(row["collections"] for row in ticks), 1)
         self.assertEqual(ticks[0]["collections"], 1)
 
+    def test_collection_report_keeps_idle_gaps_and_multiple_increments(self):
+        from frame_clock import collection_gaps, intervals
+
+        rows = self.trace.splitlines()
+        # Start at seven, observe two collections before the first tick
+        # and one on the last callback of the sweep.
+        counts = [7] + [9] * (len(rows) - 3) + [10]
+        for i, count in enumerate(counts, 1):
+            rows[i] = rows[i].rsplit("\t", 1)[0] + f"\t{count}"
+        gaps = intervals("\n".join(rows), end=288, local=True)
+        self.assertEqual(collection_gaps(gaps), [
+            dict(interval=1, fromTick=0, toTick=0, scheduledSteps=0, gapMs=10, collections=2),
+            dict(interval=576, fromTick=287, toTick=288, scheduledSteps=0, gapMs=30, collections=1),
+        ])
+
     def test_rejects_stamps_from_another_frame_or_callback_order(self):
         for wrong in ("1 2 15 31", "1 11 16 41", "1 11 16 15", "1 15 12 16", "2 11 12 13"):
             with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, "Stamps outside|Mismatched"):

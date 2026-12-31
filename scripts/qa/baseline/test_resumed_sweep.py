@@ -85,6 +85,18 @@ class ResumedSweepTests(unittest.TestCase):
         self.assertEqual(delta["firePeriods"]["all"]["previousOnlyOver25"], 168)
         self.assertEqual([r["count"] for r in delta["firePeriods"]["bySpeed"]], [56, 56, 56])
 
+    def test_collection_gaps_keep_each_runs_clock_and_callback_order(self):
+        previous = self.previous()
+        native = previous / "native.tsv"
+        rows = native.read_text().splitlines()
+        rows[2:] = [row.rsplit("\t", 1)[0] + "\t1" for row in rows[2:]]
+        native.write_text("\n".join(rows))
+        result = report(self.folder, previous)
+        # Saved phase four schedules the first tick. A fresh clock would miss it.
+        self.assertEqual(result["collectionGaps"], dict(wildfire=[], previous=[
+            dict(interval=1, fromTick=0, toTick=1, scheduledSteps=1, gapMs=40, collections=1)
+        ]))
+
     def test_previous_copy_must_match_the_shared_source_even_if_its_label_matches(self):
         previous = self.previous()
         save = previous / "copy" / "trial.timber"

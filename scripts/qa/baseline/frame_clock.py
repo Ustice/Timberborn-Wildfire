@@ -86,6 +86,14 @@ def intervals(trace, end=END, period=5, *, local=False, fire=FireClock()):
     return result
 
 
+def collection_gaps(rows):
+    # Use the complete callback trace. Collections can fall between ticks,
+    # and the last callback has no complete Unity window.
+    return [dict(interval=i, fromTick=r.first, toTick=r.last, scheduledSteps=r.opportunities,
+                 gapMs=round(r.ms, 3), collections=r.collections)
+            for i, r in enumerate(rows, 1) if r.collections]
+
+
 def summarize(rows):
     require(rows, "Missing interval group")
     values = sorted(r.ms for r in rows)

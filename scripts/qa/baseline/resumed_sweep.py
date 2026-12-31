@@ -7,7 +7,7 @@ import frame_windows
 import phases
 import presentation
 from compare import audit_trial, local_schedule, paired_conditions, speed_groups
-from frame_clock import saved_clock
+from frame_clock import collection_gaps, saved_clock
 from population import history, paired_population, read_population
 from recording import check_steam_pair, require
 
@@ -31,6 +31,7 @@ def report(folder, previous=None):
     origin, work = local_schedule(folder)
     result = dict(**trial.conditions, origin=origin, savedStep=fire.saved_step, phase=fire.phase,
                   finalStep=fire.saved_step + trial.rows[-1].step,
+                  collectionGaps=dict(wildfire=collection_gaps(trial.rows)),
                   speeds=speed_groups(trial.rows), phases=phases.summarize(costs),
                   frameWindows=frame_windows.by_speed(windows))
     current_frames = presentation.read(folder) if (folder / "presentation").exists() else None
@@ -50,6 +51,7 @@ def report(folder, previous=None):
     result["population"] = paired_population(previous, folder)
     require(result["population"], "Missing population recording")
     require((previous / "presentation").exists() == (current_frames is not None), "Mixed presentation recordings")
+    result["collectionGaps"]["previous"] = collection_gaps(earlier.rows)
     deltas = phases.differences(prior_costs, costs)
     comparison = frame_windows.build_comparison(prior_windows, windows, deltas, fire)
     if current_frames is not None:

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from dispatch import verify_dispatches
-from frame_clock import DAWN, SHIFT, END, FireClock, Interval, full_window, intervals, summarize
+from frame_clock import DAWN, SHIFT, END, FireClock, Interval, collection_gaps, full_window, intervals, summarize
 from material_report import fuel_report, rebuild_counts as rebuild_counts
 from population import paired_population
 from recording import check_steam_pair, graphics_settings, recording_log, recording_settings, require
@@ -208,6 +208,7 @@ def compare_local(control, wildfire):
     if sweep:
         return dict(**conditions, population=paired_population(control, wildfire),
                     control=speed_groups(a), wildfire=speed_groups(b),
+                    collectionGaps=dict(control=collection_gaps(a), wildfire=collection_gaps(b)),
                     paired=paired_ticks(a, b))
 
     def overview(rows):
