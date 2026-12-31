@@ -3,13 +3,14 @@ namespace Wildfire.Core;
 internal sealed class MistOffers
 {
     private readonly List<MistOffer> _offers = new();
+    private readonly AirSamples<MistColumn> _strips = new();
     private AirOfferRotation<MistOffer>? _turns;
     private Dictionary<int, MistOffer?>? _coverage;
 
     internal bool Pending => _offers.Count > 0;
 
     internal void Add(MistCurtain current, ReadOnlySpan<MistColumn> strip, Action<MistCurtain> commit) =>
-        _offers.Add(new(current, strip.ToArray(), commit));
+        _offers.Add(new(current, _strips.Copy(_offers.Count, strip), commit));
 
     internal void Clear()
     {

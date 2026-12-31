@@ -3,13 +3,14 @@ namespace Wildfire.Core;
 internal sealed class FanOffers
 {
     private readonly List<FanOffer> _offers = new();
+    private readonly AirSamples<FanCell> _lines = new();
     private AirOfferRotation<FanOffer>? _turns;
     private HashSet<int>? _claimed;
 
     internal bool Pending => _offers.Count > 0;
 
     internal void Add(FanDraft current, int power, ReadOnlySpan<FanCell> line, Action<FanDraft> commit) =>
-        _offers.Add(new(current, power, line.ToArray(), commit));
+        _offers.Add(new(current, power, _lines.Copy(_offers.Count, line), commit));
 
     internal void Clear()
     {

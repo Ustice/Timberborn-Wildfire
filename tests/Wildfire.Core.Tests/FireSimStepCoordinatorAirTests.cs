@@ -3,6 +3,38 @@ namespace Wildfire.Core.Tests;
 public sealed partial class FireSimStepCoordinatorTests
 {
     [Fact]
+    public void AShortenedDraftCannotPushSmokeThroughTheOldOutlet()
+    {
+        var step = new FireSimStepCoordinator(12, 4);
+        var backend = new RecordingBackend();
+        FanCell[] line = [Gas(1, 3), Gas(2), Gas(3, 2), Gas(4)];
+        foreach (int reach in new[] { 4, 2, 4 })
+        {
+            step.OfferFan(default, 1000, line.AsSpan(0, reach), _ => { });
+            step.Tick(backend);
+            FireSimChange[] expected = [Puff(1, 1), Puff(2, 2), Puff(3, 0), Puff(4, 2)];
+            Assert.Equal(expected[..reach], backend.AppliedChanges);
+        }
+    }
+
+    [Fact]
+    public void SamplingASecondTowerDoesNotReplaceTheFirstStrip()
+    {
+        var step = new FireSimStepCoordinator(12, 4);
+        var backend = new RecordingBackend();
+        int paid = 0;
+        var strip = Plume();
+        step.OfferMist(default, strip, _ => paid++);
+        strip[2] = strip[2] with { Lower = 2, Upper = 6 };
+        step.OfferMist(default, strip, _ => paid++);
+        Array.Clear(strip);
+        step.Tick(backend);
+
+        Assert.Equal(2, paid);
+        Assert.Equal([1, 5, 2, 6], backend.AppliedChanges.Select(c => c.CellIndex));
+    }
+
+    [Fact]
     public void DeviceReceiptsFollowTheInputAndSurviveClearingTheNextOffers()
     {
         var step = new FireSimStepCoordinator(16, 5);
