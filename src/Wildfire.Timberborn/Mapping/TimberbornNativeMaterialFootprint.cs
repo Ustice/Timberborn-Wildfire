@@ -43,19 +43,21 @@ public static class TimberbornNativeMaterialFootprint
             return new TimberbornMaterialFootprintSlot(new TimberbornCellCoordinates(local.x, local.y, local.z),
                 grid.ToIndex(world.x, world.y, world.z));
         }));
-        var positioned = PositionedBlocks.From(blocks, placement).GetOccupiedCoordinates()
-            .Select(world => grid.ToIndex(world.x, world.y, world.z)).ToHashSet();
-        var expectedOccupation = slots.Select(slot => slot.CellIndex).ToHashSet();
+        var expectedOccupation = new HashSet<int>(slots.Count);
+        foreach (var slot in slots) expectedOccupation.Add(slot.CellIndex);
         // Native PositionBlocks also reserves all cells below an OccupyAllBelow block,
         // even when that authored block has no occupation. These placement constraints
         // must match native occupancy, but do not add material or placement-dependent slots.
-        foreach (var block in blocks.GetAllBlocks().Where(block => block.OccupyAllBelow))
+        foreach (var block in blocks.GetAllBlocks())
         {
+            if (!block.OccupyAllBelow) continue;
             var world = blocks.Transform(block.Coordinates, placement);
             for (int z = world.z - 1; z >= 0; z--)
                 expectedOccupation.Add(grid.ToIndex(world.x, world.y, z));
         }
-        if (!positioned.SetEquals(expectedOccupation))
+        var positioned = PositionedBlocks.From(blocks, placement).GetOccupiedCoordinates()
+            .Select(world => grid.ToIndex(world.x, world.y, world.z));
+        if (!expectedOccupation.SetEquals(positioned))
             throw new InvalidOperationException("Local slot projection differs from native positioned occupied blocks.");
         return slots;
     }

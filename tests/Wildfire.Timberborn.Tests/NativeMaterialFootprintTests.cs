@@ -8,22 +8,25 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeMaterialFootprintTests
 {
-    [Fact]
-    public void NativeBelowGroundReservationsDoNotCreateMaterialSlots()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void NativeBelowGroundReservationsDoNotCreateMaterialSlots(int layers)
     {
-        using var fixture = new NativeFootprintFixture(occupyAllBelow: true);
+        using var fixture = new NativeFootprintFixture(occupyAllBelow: true, layers: layers);
         var grid = new FireGrid(20, 20, 10);
         foreach (string rotation in new[] { "Cw0", "Cw90", "Cw180", "Cw270" })
         foreach (bool flipped in new[] { false, true })
         foreach (int height in new[] { 0, 2, 7 })
         {
             var slots = fixture.Project(rotation, flipped, grid, z: height);
-            Assert.Equal(4, slots.Count);
-            Assert.All(slots, slot =>
+            // Reservations from higher layers overlap the authored cells below.
+            Assert.Equal(4 * layers, slots.Count);
+            for (int i = 0; i < slots.Count; i++)
             {
-                Assert.Equal(0, slot.LocalCoordinates.Z);
-                Assert.Equal(height, grid.FromIndex(slot.CellIndex).Z);
-            });
+                Assert.Equal(i / 4, slots[i].LocalCoordinates.Z);
+                Assert.Equal(height + i / 4, grid.FromIndex(slots[i].CellIndex).Z);
+            }
         }
     }
 
@@ -89,7 +92,7 @@ public sealed class NativeMaterialFootprintTests
         private readonly Type _orientation;
         private readonly Type _flip;
         private readonly MethodInfo _project;
-        internal NativeFootprintFixture(bool occupyAllBelow = false)
+        internal NativeFootprintFixture(bool occupyAllBelow = false, int layers = 1)
         {
             var blockAssembly = _native.LoadNative("Timberborn.BlockSystem");
             var coordinateAssembly = _native.LoadNative("Timberborn.Coordinates");
@@ -101,13 +104,13 @@ public sealed class NativeMaterialFootprintTests
             var blockSpecType = blockAssembly.GetType("Timberborn.BlockSystem.BlockSpec")!;
             var spec = Activator.CreateInstance(specType)!;
             _spec = spec;
-            specType.GetProperty("Size")!.SetValue(spec, Activator.CreateInstance(_vector, 3, 2, 1));
-            var entries = Array.CreateInstance(blockSpecType, 6);
-            for (int index = 0; index < 6; index++)
+            specType.GetProperty("Size")!.SetValue(spec, Activator.CreateInstance(_vector, 3, 2, layers));
+            var entries = Array.CreateInstance(blockSpecType, 6 * layers);
+            for (int index = 0; index < entries.Length; index++)
             {
                 var block = Activator.CreateInstance(blockSpecType)!;
                 var occupations = blockSpecType.GetProperty("Occupations")!;
-                occupations.SetValue(block, Enum.Parse(occupations.PropertyType, index is 1 or 4 ? "None" : "All"));
+                occupations.SetValue(block, Enum.Parse(occupations.PropertyType, index % 6 is 1 or 4 ? "None" : "All"));
                 blockSpecType.GetProperty("OccupyAllBelow")!.SetValue(block, occupyAllBelow);
                 entries.SetValue(block, index);
             }
