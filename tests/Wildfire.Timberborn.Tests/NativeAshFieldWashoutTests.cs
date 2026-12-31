@@ -1,5 +1,6 @@
 using Wildfire.Core;
 using static Wildfire.Timberborn.Tests.NativeSoilFixture;
+using static Wildfire.Timberborn.Tests.NativeWashoutPond;
 using Fixture = Wildfire.Timberborn.Tests.NativeAshGrowthReadinessTests.Fixture;
 
 namespace Wildfire.Timberborn.Tests;
@@ -25,7 +26,7 @@ public sealed class NativeAshFieldWashoutTests
                 _messages.Add((string)args[0]!);
                 return null;
             }));
-            Fixture.Set(_fixture.Field("_fireSystem")!, "_grid", new FireGrid(64, 64, 1));
+            Fixture.Set(_fixture.Field("_fireSystem")!, "_grid", Grid);
             var loader = saved is null ? null : New("WorldPersistence.WorldSingletonLoader",
                 Proxy("WorldPersistence.ISerializedWorldSupplier", _ => saved));
             _producer = _fixture.New("Ash.TimberbornNativeAshWashout", _fixture.Runtime, water, index, ticks,
@@ -97,6 +98,48 @@ public sealed class NativeAshFieldWashoutTests
         pond.SetDepth(1, 0);
         scan.Poll();
         scan.ExpectTrace("wildfire_ash_washout cell=3 units=1 band=0 volume=0");
+    }
+
+    [Fact]
+    public void ReloadResumesAboveTheRiverWithoutChargingTheSameWaterTwice()
+    {
+        var pond = NativeWashoutPond.Stacked();
+        var scan = new Washout(pond.Map, pond.Index);
+        var ash = new uint[Grid.CellCount];
+        ash[River] = ash[DryLedge] = ash[UpperPool] = new WildfireTransportFieldState(0, 0, 0, 3, 7, false).Pack();
+        scan.Sync(ash);
+        scan.Prepare(River, 3)(new(River, 3, 1, 7));
+        Assert.Equal(0, pond.Read(UpperPool, "Contamination"));
+
+        // A partial removal leaves the first tile eligible. Skip it on reload
+        // and ignore the dry ledge between the two wet levels.
+        scan = new Washout(pond.Map, pond.Index, scan.Save());
+        ash[River] = new WildfireTransportFieldState(0, 0, 0, 2, 7, false).Pack();
+        scan.Sync(ash);
+        scan.Prepare(UpperPool, 3)(new(UpperPool, 3, 2, 7));
+        Assert.Equal(.02f / 1.5f, pond.Read(River, "Contamination"), 6);
+        Assert.Equal(.04f / .5f, pond.Read(UpperPool, "Contamination"), 6);
+        Assert.Equal(1.5f, pond.Read(River, "WaterDepth"));
+        Assert.Equal(.5f, pond.Read(UpperPool, "WaterDepth"));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(.25f)]
+    public void ChangedUpperPoolCannotRedirectADoseOrRetryAfterRefilling(float depth)
+    {
+        var pond = NativeWashoutPond.Stacked();
+        var scan = new Washout(pond.Map, pond.Index);
+        var ash = new uint[Grid.CellCount];
+        ash[UpperPool] = new WildfireTransportFieldState(0, 0, 0, 3, 7, false).Pack();
+        scan.Sync(ash);
+        var commit = scan.Prepare(UpperPool, 3);
+        pond.SetDepth(UpperPool, depth);
+        Assert.Throws<InvalidOperationException>(() => commit(new(UpperPool, 3, 2, 7)));
+        pond.SetDepth(UpperPool, .5f);
+        Assert.Throws<InvalidOperationException>(() => commit(new(UpperPool, 3, 2, 7)));
+        Assert.Equal(0, pond.Read(UpperPool, "Contamination"));
+        Assert.Equal(0, pond.Read(River, "Contamination"));
     }
 
     [Fact]
