@@ -156,6 +156,12 @@ at each speed, excluding warmup and speed transitions. `collections`
 includes callback gaps between ticks. Rebuild from the original recordings
 when adding runs. Keep trial data and the index local.
 
+For presentation recordings, join `steady` with `presentation` using
+`(run,tick)`. The end-of-frame callback splits the tick’s CPU frame into
+`to_end_ms` and `after_end_ms`. Compare those with the gap between
+Present calls (`present_gap_ms`). GPU, render and wait times can overlap.
+See [frame windows](frame-windows.md) for timing limits.
+
 ### Where does the extra time fall in the native tick?
 
 Use the same save, package and settings as the three-speed comparison.

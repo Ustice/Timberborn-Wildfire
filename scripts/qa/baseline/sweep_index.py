@@ -7,6 +7,7 @@ import sqlite3
 
 import frame_windows
 import phases
+import presentation
 from compare import audit_trial, local_schedule, paired_conditions
 from frame_clock import FireClock, saved_clock
 from population import read_population
@@ -31,6 +32,12 @@ CREATE TABLE ticks(
 CREATE TABLE frames(
   run INTEGER, tick INTEGER, offset INTEGER, unity_ms REAL, cpu_ms REAL,
   PRIMARY KEY(run,tick,offset)
+) WITHOUT ROWID;
+CREATE TABLE presentation(
+  run INTEGER, tick INTEGER, to_end_ms REAL, after_end_ms REAL,
+  prior_wait_ms REAL, wait_ms REAL, render_ms REAL, gpu_ms REAL,
+  present_gap_ms REAL, present_offset INTEGER, following_gap_ms REAL,
+  PRIMARY KEY(run,tick)
 ) WITHOUT ROWID;
 CREATE TABLE collections(
   run INTEGER, interval INTEGER, from_tick INTEGER, to_tick INTEGER,
@@ -72,6 +79,17 @@ def record(db, folder, mode, trial, clock, seal, origin):
     db.executemany("INSERT INTO collections VALUES(?,?,?,?,?,?)", (
         (run, i, r.first, r.last, r.ms, r.collections)
         for i, r in enumerate(trial.rows, 1) if r.collections))
+    if (folder / "presentation").exists():
+        brackets = presentation.read(folder)
+        # Both readers validate their own timeline. Check the actual frame
+        # numbers too before joining them on tick, even at a fixed frame rate.
+        unity = (int(row.split()[1]) for row in (folder / "unity.tsv").read_text().splitlines())
+        ends = [int(row.split()[5]) for row in (folder / "phases.tsv").read_text().splitlines()]
+        require(list(dict.fromkeys(unity)) == [0, *ends], "Mismatched presentation tick frames")
+        db.executemany("INSERT INTO presentation VALUES(?,?,?,?,?,?,?,?,?,?,?)", (
+            (run, r.tick, r.to_end_ms, r.after_end_ms, r.prior_wait_ms,
+             r.timing.wait_ms, r.timing.render_ms, r.timing.gpu_ms, r.gap, r.offset, r.following)
+            for r in brackets))
     return phases.timings(costs)
 
 
@@ -90,13 +108,13 @@ def build(db, players, control=None, resumed=False):
     if control is not None:
         trials.append((control, "control"))
     require(len({p.name for p, _ in trials}) == len(trials), "Repeated trial name")
-    presentation = (first / "presentation").exists()
+    has_presentation = (first / "presentation").exists()
     reference = None
     for folder, mode in trials:
         require((folder / "local-source").read_text() == seal, "Different local sources")
         require(not (folder / "step-times.tsv").exists(), "Extra step instrumentation")
         require((folder / "presentation").exists() == (folder / "presentation.tsv").exists()
-                == presentation, "Mixed or missing presentation timings")
+                == has_presentation, "Mixed or missing presentation timings")
         check_steam_pair(first, folder, roles=("wildfire", mode))
         trial = audit_trial(folder, mode, 288, local_source=seal, sweep=True,
                             fire=clock if resumed and mode == "wildfire" else None)

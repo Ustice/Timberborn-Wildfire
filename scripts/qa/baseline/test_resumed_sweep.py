@@ -177,8 +177,50 @@ class ResumedSweepTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM windows").fetchone(), (574,))
             self.assertEqual(db.execute("SELECT count(*),sum(slow_frames) FROM steady").fetchone(), (558, 558))
             self.assertEqual(db.execute("SELECT count(cpu_ms) FROM frames").fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT count(*) FROM presentation").fetchone(), (0,))
         with self.assertRaises(FileExistsError):
             sweep_index.write(output, [self.folder], control, resumed=True)
+
+    def test_index_splits_cpu_frame_at_the_verified_end_callback(self):
+        output, _ = self.index_inputs()
+        root = self.folder
+        # Update runs 3 ms into each frame. The end callback runs 28 ms
+        # into the same frame, before that frame's Present call.
+        native = ["frequency\t1000"]
+        timings = ["frequency 1000"]
+        unity = ["1 0 40000"]
+        phases = []
+        for tick in range(289):
+            start = tick * 40 + 1
+            native.append(f"{tick+1}\t{start+3}\t{tick}\t{tick}\t1\t0")
+            timings.append(f"{tick+1} {start} {start+30} 40 4 2 11")
+            if tick:
+                unity.append(f"{tick+1} {tick} 40000")
+                frame = start - 40
+                phases.append(f"{tick} {frame+4} {frame+5} {frame+19} 25 {tick} {frame+21} {frame+28}")
+        for name, rows in (("native", native), ("unity", unity), ("presentation", timings), ("phases", phases)):
+            (root / (name + ".tsv")).write_text("\n".join(rows))
+
+        marker = root / "presentation"
+        marker.write_text("2")
+        with self.assertRaisesRegex(ValueError, "presentation protocol"):
+            sweep_index.write(output, [root], resumed=True)
+        self.assertFalse(output.exists())
+        marker.write_text("1")
+        # Equally long frames can hide a one-frame disagreement between
+        # the Unity tick and the singleton's end callback.
+        shifted = [unity[0], *(f"{tick+1} {tick+1} 40000" for tick in range(1, 289))]
+        (root / "unity.tsv").write_text("\n".join(shifted))
+        with self.assertRaisesRegex(ValueError, "tick frame"):
+            sweep_index.write(output, [root], resumed=True)
+        self.assertFalse(output.exists())
+        (root / "unity.tsv").write_text("\n".join(unity))
+        sweep_index.write(output, [root], resumed=True)
+        with closing(sqlite3.connect(output)) as db:
+            self.assertEqual(db.execute("SELECT count(*),min(tick),max(tick) FROM presentation").fetchone(),
+                             (283, 3, 287))
+            self.assertEqual(db.execute("SELECT to_end_ms,after_end_ms,wait_ms,gpu_ms,present_gap_ms "
+                                        "FROM presentation WHERE tick=3").fetchone(), (28, 12, 4, 11, 40))
 
     def test_index_preserves_between_tick_collection_and_late_unity_gap(self):
         output, _ = self.index_inputs()
