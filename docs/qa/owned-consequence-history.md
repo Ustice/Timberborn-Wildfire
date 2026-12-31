@@ -46,7 +46,10 @@ Legacy original payload retention stays unchanged until capture and encoding bot
 exact Guid lookup and material/tint work; it never invokes Cut, BurnWhole, RemoveYield, Consume, Die, or
 Delete. Tree leftover presentation requires the actual already-loaded native leftover model, otherwise
 it returns Unavailable. Applied renderer caches start empty on restore and are marked only after a
-successful presentation receipt. `TimberbornTextureTreeBurnConsequenceApi.CreateOwned` skips the legacy
+successful presentation receipt. A completed replay can retain the planning history if the desired
+presentation stayed unchanged for every replayed owner. Failed callbacks and changes to legacy
+leftover visuals invalidate that history. Saves still read the live sinks and check presence.
+`TimberbornTextureTreeBurnConsequenceApi.CreateOwned` skips the legacy
 constructor scan which chars all native leftovers; future owned activation must select this factory.
 
 ## Evidence and boundaries

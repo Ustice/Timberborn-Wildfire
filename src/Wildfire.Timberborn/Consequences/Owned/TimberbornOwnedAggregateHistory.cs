@@ -29,7 +29,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         try
         {
             // Only planning may borrow immutable history. Saves always recheck native
-            // presence. Natural deliveries and presentation replays invalidate progress.
+            // presence. Changed natural progress invalidates the plan.
             if (mode != HistoryRead.Save && _planningHistory is { } previous &&
                 _storage.MatchesCredit(previous) && _origins.MatchesAccounting(previous.Owners, _damage))
             {
@@ -43,8 +43,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
                 if (!previous.StorageCredits.Select(Credit).SequenceEqual(credits.Select(Credit)) ||
                     !previous.Natural.Select(Progress).SequenceEqual(previous.Owners
                         .Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
-                        .Select(owner => Progress(owner.Family == NativeBurnTargetFamily.Tree
-                            ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner)))))
+                        .Select(owner => Progress(CaptureProgress(owner)))))
                     throw new InvalidOperationException("Cached history differs from live consequence progress.");
                 static (Guid, int, bool, bool, bool, OwnedCharredPresentation) Progress(OwnedNaturalProgress item) =>
                     (item.EntityId, item.AppliedYieldLoss, item.DryRequestSatisfied, item.DeathRequestSatisfied,
@@ -56,7 +55,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             var owners = _origins.Capture(_damage);
             if (mode != HistoryRead.Planning) RequirePresence(owners);
             var natural = owners.Where(owner => owner.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
-                .Select(owner => owner.Family == NativeBurnTargetFamily.Tree ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner));
+                .Select(CaptureProgress);
             var history = new TimberbornOwnedConsequenceSnapshot(owners, natural,
                 _storage.CaptureCredit(owners), _nativeDefinitions?.ForSnapshot(owners));
             if (mode != HistoryRead.Save) _planningHistory = history;
@@ -64,6 +63,9 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         }
         finally { _consuming = false; }
     }
+
+    private OwnedNaturalProgress CaptureProgress(OwnedConsequenceOwner owner) =>
+        owner.Family == NativeBurnTargetFamily.Tree ? _trees.CaptureProgress(owner) : _crops.CaptureProgress(owner);
 
     private void RequireStagedPresence(IReadOnlyList<OwnedConsequenceOwner> owners)
     {

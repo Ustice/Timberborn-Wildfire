@@ -112,6 +112,59 @@ public sealed class OwnedLifecycleHistoryTests
     }
 
     [Theory]
+    [InlineData(0, false, OwnedPresentationResult.Applied)]
+    [InlineData(1, true, OwnedPresentationResult.AlreadySatisfied)]
+    [InlineData(0, true, OwnedPresentationResult.Unavailable)]
+    [InlineData(1, false, OwnedPresentationResult.NotLive)]
+    public void ReplayingUnchangedVisualsKeepsTheVerifiedPlanningHistory(int index, bool leftover, OwnedPresentationResult receipt)
+    {
+        var f = new F();
+        var before = f.Consumer.CaptureHistory();
+        var id = f.Registrations[index].EntityId;
+        var desired = leftover ? OwnedCharredPresentation.BurnedLeftover : OwnedCharredPresentation.BurnedBody;
+        var rows = before.Natural.Select(p => p.EntityId == id
+            ? new OwnedNaturalProgress(id, 1, false, true, leftover, desired) : p);
+        var history = new TimberbornOwnedConsequenceSnapshot(before.Owners, rows, [], before.NativeDefinitions);
+        var consumer = f.Guard.CaptureAtRest(() => TimberbornOwnedDeltaConsumer.CreateFromHistory(
+            f.Registry, f.Damage, f.Effects, f.Guard, history));
+
+        Assert.Equal(receipt, Assert.Single(consumer.RehydratePresentation(new Replay(receipt))));
+        Assert.Same(history, f.Guard.CaptureAtRest(consumer.CopyHistoryForLifecycleDuringCapture));
+        Assert.Equivalent(history.Natural, consumer.CaptureHistory().Natural, strict: true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FailedOrNormalizingReplayDropsThePlan(bool invalidReceipt)
+    {
+        var f = new F();
+        var before = f.Consumer.CaptureHistory();
+        // A legacy visual may request a leftover without a matching physical receipt.
+        var rows = before.Natural.Select(p => new OwnedNaturalProgress(p.EntityId, 0, false, false, false,
+            OwnedCharredPresentation.BurnedLeftover));
+        var history = new TimberbornOwnedConsequenceSnapshot(before.Owners, rows, [], before.NativeDefinitions);
+        var consumer = f.Guard.CaptureAtRest(() => TimberbornOwnedDeltaConsumer.CreateFromHistory(
+            f.Registry, f.Damage, f.Effects, f.Guard, history));
+
+        if (invalidReceipt)
+            Assert.Throws<InvalidOperationException>(() => consumer.RehydratePresentation(new Replay((OwnedPresentationResult)99)));
+        else
+            consumer.RehydratePresentation(new Replay(OwnedPresentationResult.Applied));
+
+        var plan = f.Guard.CaptureAtRest(consumer.CopyHistoryForLifecycleDuringCapture);
+        Assert.NotSame(history, plan);
+        Assert.Equivalent(consumer.CaptureHistory().Natural, plan.Natural, strict: true);
+        Assert.All(plan.Natural, row => Assert.Equal(invalidReceipt
+            ? OwnedCharredPresentation.BurnedLeftover : OwnedCharredPresentation.BurnedBody, row.DesiredPresentation));
+    }
+
+    private sealed class Replay(OwnedPresentationResult receipt) : ITimberbornOwnedPresentationApi
+    {
+        public OwnedPresentationResult Rehydrate(Guid id, NativeBurnTargetFamily family, OwnedCharredPresentation desired) => receipt;
+    }
+
+    [Theory]
     [InlineData(0, OwnedCharredPresentation.None)]
     [InlineData(1, OwnedCharredPresentation.BurnedBody)]
     [InlineData(1, OwnedCharredPresentation.BurnedLeftover)]

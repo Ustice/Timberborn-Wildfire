@@ -15,23 +15,33 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         if (presentation is null) throw new ArgumentNullException(nameof(presentation));
         var history = CaptureHistory();
         var owners = history.Owners.ToDictionary(owner => owner.EntityId);
+        var results = new List<OwnedPresentationResult>();
+        // Keep the restored owner identities only if every callback completes
+        // and the sinks still report the same durable presentation.
+        var plan = _planningHistory;
+        _planningHistory = null;
         _consuming = true;
         try
         {
-            return history.Natural.Where(progress => progress.DesiredPresentation != OwnedCharredPresentation.None &&
-                    owners[progress.EntityId].Retention == OwnedBodyRetention.RetainedBody)
-                .Select(progress =>
-                {
-                    var owner = owners[progress.EntityId];
-                    // Keep the checked load history if nothing needs replay.
-                    // Invalidate it before the first callback, including on failure.
-                    _planningHistory = null;
-                    var result = presentation.Rehydrate(progress.EntityId, owner.Family, progress.DesiredPresentation);
-                    if (!Enum.IsDefined(typeof(OwnedPresentationResult), result)) throw new InvalidOperationException("Invalid presentation receipt.");
-                    if (owner.Family == NativeBurnTargetFamily.Tree) _trees.RecordRehydratedPresentation(owner, result);
-                    else _crops.RecordRehydratedPresentation(owner, result);
-                    return result;
-                }).ToArray();
+            foreach (var progress in history.NaturalRows)
+            {
+                if (progress.DesiredPresentation == OwnedCharredPresentation.None) continue;
+                var owner = owners[progress.EntityId];
+                if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
+
+                var result = presentation.Rehydrate(progress.EntityId, owner.Family, progress.DesiredPresentation);
+                if (!Enum.IsDefined(typeof(OwnedPresentationResult), result)) throw new InvalidOperationException("Invalid presentation receipt.");
+                if (owner.Family == NativeBurnTargetFamily.Tree) _trees.RecordRehydratedPresentation(owner, result);
+                else _crops.RecordRehydratedPresentation(owner, result);
+
+                // A legacy leftover visual without a physical leftover receipt
+                // can become a burned body when the renderer acknowledges it.
+                if (plan is not null && CaptureProgress(owner).DesiredPresentation != progress.DesiredPresentation)
+                    plan = null;
+                results.Add(result);
+            }
+            _planningHistory = plan;
+            return results.ToArray();
         }
         finally { _consuming = false; }
     }
