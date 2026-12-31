@@ -217,6 +217,7 @@ internal sealed class TimberbornOwnedRestoreObservation
         // Compare every state even on a stock-only refresh. Growth changes
         // eligibility separately. A standing death keeps the layout but
         // needs new evidence before the body can participate in the plan.
+        int nextChange = 0;
         bool carrySupport = _supported && change == MaterialLayoutChange.None &&
             CurrentWorld.SharesBodyCapture(other.CurrentWorld) &&
             ReferenceEquals(RetainedBodies, other.RetainedBodies) &&
@@ -230,7 +231,14 @@ internal sealed class TimberbornOwnedRestoreObservation
                 if (!prior.DiedStanding(next, RetainedBodies[i].Shape)) return MaterialLayoutChange.Lifecycle;
                 carrySupport = false;
             }
-            if (updates.Plants != 0 && prior.Exclusion is not null && updates.ChangesMaterial(prior.EntityId))
+            if (updates.Plants == 0 || prior.Exclusion is null) continue;
+
+            // Both full and incremental comparisons report changes in owner
+            // order. Walk them once across all stumps in a growing stand.
+            var changed = updates.MaterialChanges;
+            while (nextChange < changed.Count && changed[nextChange].EntityId.CompareTo(prior.EntityId) < 0)
+                nextChange++;
+            if (nextChange < changed.Count && changed[nextChange].EntityId == prior.EntityId)
                 return MaterialLayoutChange.Harvest;
         }
         if (carrySupport)

@@ -185,6 +185,53 @@ public sealed class GrowingTreeFuelTests
         request.PackedMaterial, request.CompanionMaterial
     };
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(7)]
+    public void GrowthAroundStumpsRequiresHarvestReviewOnlyForAMatchingOwner(int? changedStump)
+    {
+        const int count = 9;
+        var grid = new FireGrid(count, 1, 3);
+        var environment = TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(grid, new(count, 1, 1)), [], [], []);
+        var ids = Enumerable.Range(1, count).Select(n => new Guid(n, 0, 0, new byte[8])).ToArray();
+        var roles = new TimberbornInventoryDeclarationCapture(ids.Select(id => new TimberbornBodyInventoryDeclarations(id, [])));
+        var yields = Pine(.1f).Yields;
+        TimberbornInitialMaterialBody At(int x, float growth) =>
+            new(ids[x], "Pine", TimberbornInitialBodyShape.Tree,
+                [new(new(0, 0, 0), x), new(new(0, 0, 1), x + count), new(new(0, 0, 2), x + 2 * count)],
+                yields, [], null, isHarvestedTree: false, treeGrowth: growth);
+
+        var original = new TimberbornInitialWorldCapture(grid, Enumerable.Range(0, count).Select(i => At(i, .1f)),
+            [], [], environment, roles);
+        int[] growing = [1, 3, 4, 7];
+        var refreshed = original.RefreshBodies(growing.Select(i =>
+            new TimberbornInitialWorldCapture.BodyRefresh(i, At(i, .5f), roles.Bodies[i])).ToArray())!;
+        var independent = new TimberbornInitialWorldCapture(grid, refreshed.Bodies.Reverse(), [], [], environment, roles);
+
+        // Excluded rows before, between and after the changed owners must
+        // not hide a material change on a stump or implicate its neighbors.
+        TimberbornOwnedRestoreObservation Read(TimberbornInitialWorldCapture world) =>
+            new(world, (body, declarations) =>
+            {
+                int slot = body.Footprint[0].CellIndex;
+                bool stump = slot is 0 or 2 or 6 or 8 || slot == changedStump;
+                return new(declarations, stump ? TimberbornInitialCaptureExclusion.TreeLeftover : null,
+                    stump, true, body.FuelHeight == 1 ? .1f : .5f, false, stump, false);
+            });
+
+        var before = Read(original);
+        var expected = changedStump is null ? MaterialLayoutChange.None : MaterialLayoutChange.Harvest;
+        foreach (var after in new[] { refreshed, independent })
+        {
+            var changes = new MaterialLayoutUpdates();
+            Assert.Equal(expected, before.CompareLayout(Read(after), changes));
+            Assert.Equal(growing.Select(i => ids[i]), changes.MaterialChanges.Select(body => body.EntityId));
+        }
+    }
+
     [Fact]
     public void ConcurrentGrowthKeepsSpentTrunksAndRequiresEveryTreeToQualify()
     {
