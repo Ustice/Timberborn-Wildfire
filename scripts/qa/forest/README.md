@@ -162,21 +162,19 @@ If the launcher was forcibly stopped, quit Timberborn and Unity, confirm the lau
 
 Generate the matching editor replay with GroveForestStudy.Windows and the forest.csv and wind.csv inputs. To verify a completed run use `python3 -B scripts/qa/field/check_forest.py artifacts/grove/drills/input/forest.timber TRIAL_DIRECTORY EDITOR_OUTPUT/start-240`, substituting the chosen offset. Run the launcher tests with `bun test tests/forest-session.test.ts`.
 
-### Reading a packed trial
+### Replaying a recording after cleanup
 
-Older closed trials may have an `archived-adapter.json` receipt beside the
-probe. Keep the matching `archives-*` directory beside `drills`. Replay
-checks use the system tar with Zstandard support to read just the missing
-adapter. They verify both checksums and include the adapter in its original
-position when comparing the file inventory with the staging journal. Only
-readers that need the full package create a temporary copy. A local DLL always
-takes precedence, so an archive cannot hide changes to an unpacked trial.
+A closed trial can keep `recorded-assemblies.json` beside `probe` instead of
+old DLLs. The receipt contains the trial name (`trial`), the original inventory
+hash (`staged`) and a map from DLL filenames in `Scripts` to their SHA-256
+hashes (`assemblies`). Keep the original journal, saves and observations.
 
-Use `requireArchivedProbe` to verify a recording or `inspectArchivedProbe` when
-you need to read the full package. Python audits use `player_receipt`. These
-helpers leave the original trial packed. Direct file access outside the tools
-still requires extraction. Installation, live recovery and release validation
-continue to require ordinary complete files.
+`requireArchivedProbe` checks the remaining files and the recorded hashes
+against the launcher's complete inventory. It returns the missing assembly
+hashes for replay comparisons. Python audits use `player_receipt`. If a DLL
+is present, its actual bytes count. A receipt identifies the build but
+cannot recreate it. Keep complete files for package inspection
+(`inspectArchivedProbe`), installation, recovery and release checks.
 
 ## Rendering
 

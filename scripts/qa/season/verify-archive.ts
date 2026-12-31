@@ -1,4 +1,4 @@
 import { requireArchivedProbe } from "../forest/session";
 
-const packed = requireArchivedProbe(Bun.argv[2]);
-if (packed) console.log(packed);
+const missing = requireArchivedProbe(Bun.argv[2]);
+if (missing) console.log(JSON.stringify(missing));

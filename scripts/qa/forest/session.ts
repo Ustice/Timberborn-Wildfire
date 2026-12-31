@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { processExists } from "./mac-session";
-import { adapterName, archivedProbe, withProbeFiles } from "./archived-adapter";
+import { missingAssemblies } from "./recorded-assemblies";
 import { type Branch, saveDirectory } from "./steam";
 
 export function checksum(file: string) {
@@ -36,28 +36,29 @@ function originalCopy(backup: string, relative: string, name: string, siblings: 
 
 class PendingMirror extends Error {}
 
-type TreeMode = { backup: string } | { emptyMirrors: string[] } | { packedAdapter: string };
+type TreeMode = { backup: string } | { emptyMirrors: string[] } | { recorded: Map<string, string> };
 
 function digestTree(folder: string, mode?: TreeMode) {
   const backup = mode && "backup" in mode ? mode.backup : undefined;
   const emptyMirrors = mode && "emptyMirrors" in mode ? mode.emptyMirrors : undefined;
-  let pendingAdapter = mode && "packedAdapter" in mode ? mode.packedAdapter : undefined;
+  const recorded = mode && "recorded" in mode ? mode.recorded : undefined;
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
   function visit(relative: string) {
     const names = readdirSync(join(folder, relative));
-    // Only replay may supply the verified, missing DLL. It occupies its normal
-    // sorted position, including when other files follow it in Scripts.
-    const adapter = relative === "Scripts" && pendingAdapter;
-    if (adapter) {
-      if (names.includes(adapterName)) throw new Error("Adapter appeared during archive verification");
-      names.push(adapterName);
+    // Only closed replays can supply missing entries in Scripts.
+    const scripts = relative === "Scripts" ? recorded : undefined;
+    if (scripts) {
+      for (const name of scripts.keys()) {
+        if (names.includes(name)) throw new Error("Assembly appeared during replay verification");
+        names.push(name);
+      }
     }
     for (const name of names.sort()) {
       const key = join(relative, name);
-      if (adapter && name === adapterName) {
-        digest.update(key + "\0").update(adapter);
-        pendingAdapter = undefined;
+      const saved = scripts?.get(name);
+      if (saved) {
+        digest.update(key + "\0").update(saved);
         continue;
       }
       const path = join(folder, key);
@@ -82,7 +83,6 @@ function digestTree(folder: string, mode?: TreeMode) {
     }
   }
   visit("");
-  if (pendingAdapter) throw new Error("Missing Scripts directory for archived adapter");
   return digest.digest("hex");
 }
 
@@ -207,24 +207,19 @@ function stagedProbe(folder: string) {
   return readJournal(join(folder, "completed-lock", "lock.json"), basename(folder)).staged;
 }
 
-function verifyProbe(staged: string, probe: string, packedAdapter?: string) {
-  if (digestTree(probe, packedAdapter ? { packedAdapter } : undefined) !== staged)
-    throw new Error("Archived probe differs from staged installation");
-}
-
-export function inspectArchivedProbe<T>(folder: string, read: (probe: string, packedDigest?: string) => T) {
-  const staged = stagedProbe(folder);
-  return withProbeFiles(folder, (probe, packedDigest) => {
-    verifyProbe(staged, probe);
-    return read(probe, packedDigest);
-  });
+// Package inspection must still open every original file.
+export function inspectArchivedProbe<T>(folder: string, read: (probe: string) => T) {
+  const probe = join(folder, "probe");
+  if (inventory(probe) !== stagedProbe(folder)) throw new Error("Archived probe differs from staged installation");
+  return read(probe);
 }
 
 export function requireArchivedProbe(folder: string) {
   const staged = stagedProbe(folder);
-  const { probe, packed } = archivedProbe(folder);
-  verifyProbe(staged, probe, packed?.digest);
-  return packed?.digest;
+  const recorded = missingAssemblies(folder, staged);
+  if (digestTree(join(folder, "probe"), recorded && { recorded }) !== staged)
+    throw new Error("Archived probe differs from staged installation");
+  if (recorded?.size) return Object.fromEntries(recorded);
 }
 
 export function restore(layout: Layout, name: string) {

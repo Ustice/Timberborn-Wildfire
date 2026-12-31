@@ -37,21 +37,30 @@ def seal(folder):
 
 
 class BranchTests(unittest.TestCase):
-    def test_receipt_requires_the_checked_archived_adapter_and_all_other_files(self):
+    def test_receipt_requires_checked_assemblies_and_all_remaining_files(self):
         with TemporaryDirectory() as directory:
             folder = trial(Path(directory), "experimental")
             files = json.loads((folder / "player-package.json").read_text())
             adapter = "Scripts/Wildfire.Timberborn.dll"
             (folder / "probe" / adapter).unlink()
-            (folder / "archived-adapter.json").touch()
-            with patch("player_receipt.check_archive", return_value=files[adapter]) as verify:
+            (folder / "recorded-assemblies.json").touch()
+            missing = {"Wildfire.Timberborn.dll": files[adapter]}
+            with patch("player_receipt.check_archive", return_value=missing) as verify:
                 self.assertEqual(check_package(folder, "SeasonObserver"), files)
                 verify.assert_called_once_with(folder)
-                verify.return_value = "0" * 64
+                missing["Wildfire.Timberborn.dll"] = "0" * 64
                 with self.assertRaisesRegex(ValueError, "local package"):
                     check_package(folder, "SeasonObserver")
-                verify.return_value = files[adapter]
+                missing["Wildfire.Timberborn.dll"] = files[adapter]
                 (folder / "probe/Scripts/Wildfire.Core.dll").unlink()
+                with self.assertRaisesRegex(ValueError, "local package"):
+                    check_package(folder, "SeasonObserver")
+                missing["Wildfire.Core.dll"] = files["Scripts/Wildfire.Core.dll"]
+                (folder / "probe/Scripts/SeasonObserver.dll").unlink()
+                missing["SeasonObserver.dll"] = "1" * 64
+                self.assertEqual(check_package(folder, "SeasonObserver"), files)
+                self.assertEqual(digest(folder / "probe" / adapter), files[adapter])
+                (folder / "probe/manifest.json").unlink()
                 with self.assertRaisesRegex(ValueError, "local package"):
                     check_package(folder, "SeasonObserver")
 

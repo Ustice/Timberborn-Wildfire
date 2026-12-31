@@ -12,23 +12,28 @@ def digest(file):
     try:
         return hashlib.sha256(file.read_bytes()).hexdigest()
     except FileNotFoundError:
-        if file.parts[-3:] != ("probe", *Path(ADAPTER).parts):
+        if file.parts[-3:-1] != ("probe", "Scripts") or file.suffix != ".dll":
             raise
         folder = file.parents[2]
-        if not (folder / "archived-adapter.json").is_file():
+        if not (folder / "recorded-assemblies.json").is_file():
             raise
-        packed = check_archive(folder)
-        if not packed:
+        missing = check_archive(folder)
+        if file.name not in missing:
             raise
-        return packed
+        return missing[file.name]
 
 
 def check_archive(folder):
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
-    packed = subprocess.check_output(["bun", str(verify), str(folder)], text=True).strip()
-    if packed and not re.fullmatch(r"[a-f0-9]{64}", packed):
-        raise ValueError("Unexpected archived adapter digest")
-    return packed or None
+    output = subprocess.check_output(["bun", str(verify), str(folder)], text=True).strip()
+    missing = json.loads(output) if output else {}
+    if not isinstance(missing, dict) or any(
+        not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.dll", name) or
+        not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value)
+        for name, value in missing.items()
+    ):
+        raise ValueError("Unexpected assembly receipt")
+    return missing
 
 
 def active_mods(log):
@@ -44,11 +49,12 @@ def check_package(folder, observer, receipt="player-package.json"):
     actual = {p.relative_to(probe).as_posix() for p in probe.rglob("*") if p.is_file()}
     extra = f"Scripts/{observer}.dll"
     required = {"manifest.json", "Scripts/Wildfire.Core.dll", ADAPTER}
-    if ADAPTER not in actual and (folder / "archived-adapter.json").is_file():
-        actual.add(ADAPTER)
+    missing = check_archive(folder) if (folder / "recorded-assemblies.json").is_file() else {}
+    recorded = {"Scripts/" + name: value for name, value in missing.items()}
+    actual.update(recorded)
     if (not isinstance(files, dict) or extra in files or actual != set(files) | {extra}
             or not required <= files.keys()
-            or any(digest(probe / name) != expected for name, expected in files.items())):
+            or any((recorded.get(name) or digest(probe / name)) != expected for name, expected in files.items())):
         raise ValueError("Probe differs from local package")
 
     # A staged file can match the kit even if a different copy was enabled.

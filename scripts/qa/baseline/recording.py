@@ -28,7 +28,7 @@ def verify_control(probe):
 
 
 def check_probe(folder, mode, local_source, sweep):
-    packed = check_archive(folder)
+    missing = check_archive(folder)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
     source = folder / "copy" / (folder.name + ".timber")
     require((folder / "local-source").exists() == (local_source is not None), "Mismatched trial type")
@@ -38,8 +38,7 @@ def check_probe(folder, mode, local_source, sweep):
         verify_control(probe)
     else:
         assemblies = {p.name for p in (probe / "Scripts").iterdir()}
-        if packed:
-            assemblies.add("Wildfire.Timberborn.dll")
+        assemblies.update(missing)
         require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
                 "Unexpected Wildfire build")
         if sweep:
