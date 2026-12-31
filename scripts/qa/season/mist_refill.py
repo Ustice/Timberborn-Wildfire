@@ -1,5 +1,6 @@
 """Audit the day 80 Misting Tower from its last three water through the return trip."""
 from check import Reading, digest, player_steps, require
+from fire_clock import check_clock, check_elapsed
 from mist_cloud import AREA, STREET, check_cloud
 from rebuild import world
 from saved_stock import stock
@@ -175,28 +176,32 @@ def audit_return(trial, source, mode, log):
     end = trial / "final.timber"
     worker = refill_checkpoint(source, (0, 0, 200), loaded=True)
     require(refill_checkpoint(end, (4, 0, 200)) == worker, "Different operator or tower")
-    start = Reading(source).tick
-    require(Reading(end).tick == start + 40, "Wrong final fire step")
-    require([tick for _, tick in player_steps(trial)] == list(range(start + 1, start + 41)), "Missing fire step")
+    start, finish = Reading(source), Reading(end)
+    require(finish.tick == start.tick + 40, "Wrong final fire step")
+    check_elapsed(start, finish, player_steps(trial))
     rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
             if line.startswith("MIST return=")]
     return return_trip(rows, mode == "return-smoke")
+
+
+def check_refill_steps(rows, opening, checkpoints, events):
+    # Row zero is the opening field. Delivery and spray are saved on their own observations.
+    require(len(events) == len(rows) - 1, "Missing or repeated fire step")
+    for index, saved in checkpoints:
+        require(saved.tick == opening.tick + index, f"Wrong fire tick at refill sample {index}")
+        if index == 0:
+            require(saved.time == opening.time, "Operator advanced while the loaded game was paused")
+        check_street(rows[index], saved.cells)
+    check_clock(opening, [saved for _, saved in checkpoints], events)
 
 
 def audit_refill(trial, source, mode, log):
     rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
             if line.startswith("MIST refill=")]
     require(rows and [int(row["refill"]) for row in rows] == list(range(1, len(rows) + 1)), "Missing refill samples")
-    ticks = [tick for _, tick in player_steps(trial)]
-    opening = Reading(source).tick
-    require(ticks == list(range(opening + 1, opening + len(rows))), "Missing or repeated fire step")
     require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
-
-    def checkpoint(path, index):
-        saved = Reading(path)
-        require(saved.tick == opening + index, f"Wrong fire tick in {path.name}")
-        check_street(rows[index], saved.cells)
-
+    opening = Reading(source)
+    events = player_steps(trial)
     if mode == "carry":
         worker = refill_checkpoint(source, (0, 0, 200), loaded=True)
         result = {}
@@ -209,20 +214,21 @@ def audit_refill(trial, source, mode, log):
             require(len(rows) == HEAT_READINGS, "Unexpected length of protected heat trial")
             require(refill_checkpoint(held, (3, 0, 200)) == worker, "Tower or operator changed during hold")
             require(all(row["reserved"] == row["cargo"] == "0" for row in rows), "Refill during protected hold")
-            checkpoint(held, len(rows) - 1)
+            check_refill_steps(rows, opening, [(len(rows) - 1, Reading(held))], events)
             return result
         loaded = trial / "carrying.timber"
     require(refill_checkpoint(loaded, (0, 0, 200), loaded=True) == worker, "Wrong refill trip")
     saved = Reading(loaded)
-    start = saved.tick - opening
+    start = saved.tick - opening.tick
     require(0 <= start < len(rows) and (start == 0) == (mode == "carry"), "Wrong carrying checkpoint tick")
-    check_street(rows[start], saved.cells)
+    checkpoints = [(start, saved)]
     if mode == "refill":
         check_pickup(rows[:start])
     filled = confirm_delivery(rows[start:], mode == "carry")
     for name, index in (("full", start + filled), ("spray", len(rows) - 1)):
         path = trial / (name + ".timber")
-        checkpoint(path, index)
+        checkpoints.append((index, Reading(path)))
         expected = tuple(int(rows[index][k]) for k in ("water", "state", "reserve"))
         require(refill_checkpoint(path, expected) == worker, "Tower or operator changed during refill")
+    check_refill_steps(rows, opening, checkpoints, events)
     return dict(result, returnSteps=filled)

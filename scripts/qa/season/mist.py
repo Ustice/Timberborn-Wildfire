@@ -7,6 +7,7 @@ from pathlib import Path
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at
 from district_weather import match_plume_wind, read_wind
+from fire_clock import check_clock
 from mist_cleanup import check_challenge, check_cleanup, check_path, fallout
 from mist_cloud import check_cloud, check_payment, check_expiry
 from mist_refill import audit_refill, audit_return, read_checkpoint, tower_state
@@ -126,7 +127,7 @@ def recovery(trial, source, log, paused):
     fields = [Reading(path) for path in files]
     first = fields[0].tick
     require([field.tick - first for field in fields] == [0, 60, 70], "Wrong challenge duration")
-    require([tick - first for _, tick in player_steps(trial)] == list(range(1, 71)), "Skipped sweep step")
+    check_clock(fields[0], fields[1:], player_steps(trial))
     # The control pauses the flags only after loading the common opening.
     start = fallout(fields[0], paused=False)
     mid, end = (fallout(field, paused=paused) for field in fields[1:])
@@ -194,9 +195,7 @@ def audit_reload(trial, source, log, mode):
     require(after.tick == before.tick + len(rows) - 1, "Wrong number of fire steps")
     # The two .125 reloads predate both the road and dispatch observations.
     legacy = not shift and json.loads((trial / "steam-build.json").read_text())["mod"] == "0.1.0.125"
-    if not legacy:
-        ticks = [tick for _, tick in player_steps(trial)]
-        require(ticks == list(range(before.tick + 1, after.tick + 1)), "Missing field updates")
+    check_clock(before, [after], None if legacy else player_steps(trial))
 
     if not shift:
         require(len(rows) == 3, "Expected exactly two steps until expiry")

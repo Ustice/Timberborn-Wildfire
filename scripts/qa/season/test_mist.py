@@ -1,7 +1,10 @@
+from types import SimpleNamespace
 from unittest import TestCase
 
+from fire_clock import Clock
 from mist import hauling_legs, passages, recall_trip, repeated, shift_response, warning_window, west_bank_job
-from mist_refill import check_pickup, check_street, confirm_delivery, heat_window, refill_operator, return_trip
+from mist_refill import (check_pickup, check_refill_steps, check_street, confirm_delivery, heat_window,
+                         refill_operator, return_trip)
 from traffic import require_paths
 
 
@@ -144,6 +147,37 @@ class MistTest(TestCase):
         with self.assertRaises(ValueError):
             check_pickup([idle] * 19 + [away, dict(away, reserved="4")])
         check_pickup([idle] * 19 + [dict(away, reserved="4")])
+
+    def test_resumed_load_uses_the_saved_phase_through_delivery_and_spray(self):
+        opening = Clock(100, 4_000_000, 700)
+        rows = [dict(heat="0", peak="0", wet="0")] * 10
+        events = [(update, 101 + i) for i, update in enumerate((1, 3, 5, 6, 8, 10, 11, 13, 15))]
+        cells = [0] * (50 * 50 * 5)
+
+        def saved(tick, phase, time):
+            return SimpleNamespace(tick=tick, phase=phase, time=time, cells=cells)
+
+        restored = saved(*opening)
+        full = saved(102, 2_000_000, 703)
+        spray = saved(109, 4_000_000, 715)
+
+        def check(trace, delivery=full):
+            check_refill_steps(rows, opening, [(0, restored), (2, delivery), (9, spray)], trace)
+
+        check(events)
+        with self.assertRaisesRegex(ValueError, "Mistimed"):
+            check([(2, 101), *events[1:]])
+        with self.assertRaisesRegex(ValueError, "clock drifted"):
+            check(events, saved(102, 0, 703))
+        with self.assertRaisesRegex(ValueError, "fire tick"):
+            check(events, saved(103, 4_000_000, 705))
+
+    def test_paused_reload_cannot_advance_one_native_update_without_a_fire_step(self):
+        opening = Clock(100, 2_000_000, 700)
+        restored = SimpleNamespace(tick=100, phase=8_000_000, time=701, cells=[0] * (50 * 50 * 5))
+        rows = [dict(heat="0", peak="0", wet="0")]
+        with self.assertRaisesRegex(ValueError, "paused"):
+            check_refill_steps(rows, opening, [(0, restored)], [])
 
     def test_refill_heat_and_wetness_include_both_ends_and_heights(self):
         cells = [0] * (50 * 50 * 5)

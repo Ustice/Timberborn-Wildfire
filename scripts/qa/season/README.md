@@ -2104,9 +2104,11 @@ The held, full and spray checkpoints require the original operator inside
 without cargo or reservations. The audit follows each spray’s six droplet counters,
 checks that the empty tank stays empty until delivery, and compares
 heat, peak heat and wetness at both heights on the six street tiles
-with each checkpoint. Compare the number of fire steps until the
-tank refills with the uninterrupted trip. A different return time alone
-doesn’t mean the load was lost.
+with each checkpoint. The saved fire phase must agree with elapsed
+game time and every dispatch must fall on its expected native update.
+The paused reload must preserve both clocks. Count the fire steps until
+the tank refills and compare with the uninterrupted trip. A different
+return time alone doesn’t mean the load was lost.
 
 To check a route that changes **after pickup**, start both
 `mist.ts <refill-trial> return-clear` and
