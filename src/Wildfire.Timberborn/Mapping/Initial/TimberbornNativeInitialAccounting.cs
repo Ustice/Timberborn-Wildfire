@@ -38,11 +38,8 @@ internal static class TimberbornNativeInitialAccounting
     {
         // Capacity describes the body once. Seasonal fruit/resin and stored harvest are not more wood.
         // A declared native yield is an explicit capacity choice, not a replacement for actual stock.
-        var cuttable = body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable).ToArray();
-        var candidates = body.Shape == TimberbornInitialBodyShape.Tree || cuttable.Length != 0 ? cuttable :
-            body.Yields.Where(yield => yield.Role == TimberbornCapturedYieldRole.Gatherable).ToArray();
-        if (candidates.Length != 1 || candidates[0].DeclaredAmount <= 0)
+        if (body.YieldFacts.Primary is not { DeclaredAmount: > 0 } primary)
             throw new NotSupportedException($"Native body {body.SpecId} requires one positive primary yield for initial capacity.");
-        return candidates[0];
+        return primary;
     }
 }

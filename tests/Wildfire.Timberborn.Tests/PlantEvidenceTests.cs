@@ -33,6 +33,36 @@ public sealed class PlantEvidenceTests
     }
 
     [Fact]
+    public void SecondaryYieldStillReportsAllCompositionGaps()
+    {
+        var unknown = new TimberbornNamedYieldMaterial(TimberbornCapturedYieldRole.Unclassified,
+            "Other", "", 0, "UnknownFixture", 1, false, false);
+        var body = new TimberbornInitialMaterialBody(Guid.NewGuid(), "Pine", TimberbornInitialBodyShape.Tree,
+            [new(new(0, 0, 0), 0)], [Wood, unknown], [], null);
+
+        Assert.Same(Wood, body.YieldFacts.Primary);
+        Assert.Contains(TimberbornInitialCompositionGap.UnclassifiedYield, body.CompositionGaps);
+        Assert.Contains(TimberbornInitialCompositionGap.YieldUnavailable, body.CompositionGaps);
+        Assert.Contains(TimberbornInitialCompositionGap.UnknownGoodProfile, body.CompositionGaps);
+    }
+
+    [Fact]
+    public void HarvestNeedsExactlyOneEmptyPersistentCuttableYield()
+    {
+        var empty = new TimberbornNamedYieldMaterial(TimberbornCapturedYieldRole.Cuttable,
+            "Cut", "Log", 0, "Log", 2, false, false);
+        static TimberbornInitialMaterialBody Harvest(params TimberbornNamedYieldMaterial[] yields) =>
+            new(Guid.NewGuid(), "Pine", TimberbornInitialBodyShape.Tree, [new(new(0, 0, 0), 0)],
+                yields, [], null, isHarvestedTree: true);
+
+        Assert.True(Harvest(empty, Fruit).IsHarvestedTree);
+        Assert.Throws<ArgumentException>(() => Harvest(Fruit));
+        Assert.Throws<ArgumentException>(() => Harvest(Wood));
+        Assert.Throws<ArgumentException>(() => Harvest(Crop));
+        Assert.Throws<ArgumentException>(() => Harvest(empty, Crop));
+    }
+
+    [Fact]
     public void TreeNeedsOnePersistentWoodSourceAndMayHaveFruit()
     {
         Assert.Same(Wood, TimberbornPlantEvidence.SingleCuttable([Fruit, Wood], crop: false));

@@ -44,28 +44,35 @@ public sealed record TimberbornNamedYieldMaterial
 
 // Only summarize this immutable set of yield readings. Growth and death still
 // come from the current observation. Replacing any yield creates a new body.
-internal readonly record struct CapturedYieldFacts(bool Classified, bool Enabled, TimberbornNamedYieldMaterial? Primary)
+internal readonly record struct CapturedYieldFacts(TimberbornNamedYieldMaterial? Primary,
+    bool Classified, bool Enabled, bool HasRemainingCuttableYield, bool HasUnknownGood)
 {
     internal static CapturedYieldFacts Read(TimberbornNamedYieldMaterial[] yields, TimberbornInitialBodyShape shape)
     {
         bool classified = true, enabled = true;
+        bool hasRemainingCuttableYield = false, hasUnknownGood = false;
         int cuts = 0, gathers = 0;
         TimberbornNamedYieldMaterial? cut = null, gather = null;
         foreach (var item in yields)
         {
             enabled &= item.YieldEnabled;
+            hasUnknownGood |= !item.GoodProfile.Known;
             switch (item.Role)
             {
-                case TimberbornCapturedYieldRole.Cuttable: cuts++; cut = item; break;
+                case TimberbornCapturedYieldRole.Cuttable:
+                    cuts++;
+                    cut = item;
+                    hasRemainingCuttableYield |= item.ActualAmount != 0;
+                    break;
                 case TimberbornCapturedYieldRole.Gatherable: gathers++; gather = item; break;
                 default: classified = false; break;
             }
         }
         // Fruit and resin never stand in for the tree's wood, even when
         // wood is missing or more than one cuttable component was observed.
-        if (cuts != 0 || shape == TimberbornInitialBodyShape.Tree)
-            return new(classified, enabled, cuts == 1 ? cut : null);
-        return new(classified, enabled, gathers == 1 ? gather : null);
+        var primary = cuts == 1 ? cut : null;
+        if (cuts == 0 && shape != TimberbornInitialBodyShape.Tree && gathers == 1) primary = gather;
+        return new(primary, classified, enabled, hasRemainingCuttableYield, hasUnknownGood);
     }
 }
 
@@ -134,14 +141,13 @@ public sealed class TimberbornInitialMaterialBody
             inventoryParts.Select(inventory => inventory.Declaration.ComponentName).Distinct(StringComparer.Ordinal).Count() != inventoryParts.Length)
             throw new ArgumentException("Initial body contains ambiguous native component roles.");
         EntityId = entityId; SpecId = specId; Shape = shape;
+        YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
         if (isHarvestedTree && (shape != TimberbornInitialBodyShape.Tree ||
-            yieldParts.Count(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable) != 1 ||
-            yieldParts.Any(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable && (yield.ActualAmount != 0 || yield.RemoveOnCut))))
+            YieldFacts.Primary is not { Role: TimberbornCapturedYieldRole.Cuttable, ActualAmount: 0, RemoveOnCut: false }))
             throw new ArgumentException("Harvested-tree evidence requires its exact removed native wood yield.");
         IsHarvestedTree = isHarvestedTree;
         Yields = new PublishedRows<TimberbornNamedYieldMaterial>(yieldParts);
         Inventories = new PublishedRows<TimberbornInventoryMaterial>(inventoryParts);
-        YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
         BodyProfile = shape == TimberbornInitialBodyShape.Brush
             ? TimberbornBrush.ReadProfile(this) : TimberbornBurnableCatalog.Default.Lookup(specId);
         FuelHeight = HeightAt(treeGrowth);
@@ -349,10 +355,10 @@ public sealed class TimberbornInitialMaterialBody
         if (TimberbornInventoryDeclarationCapture.MaterialSupportGap(Shape, Inventories.Select(inventory => inventory.Declaration).ToArray()) is { } inventoryGap)
             yield return inventoryGap;
         if (Yields.Count > 0) yield return TimberbornInitialCompositionGap.NaturalBudgetUnresolved;
-        if (Yields.Any(yield => !yield.YieldEnabled)) yield return TimberbornInitialCompositionGap.YieldUnavailable;
+        if (!YieldFacts.Enabled) yield return TimberbornInitialCompositionGap.YieldUnavailable;
         if (Yields.Count > 1) yield return TimberbornInitialCompositionGap.MultipleNamedYields;
-        if (Yields.Any(yield => yield.Role == TimberbornCapturedYieldRole.Unclassified)) yield return TimberbornInitialCompositionGap.UnclassifiedYield;
-        if (Yields.Any(yield => !yield.GoodProfile.Known) || Inventories.SelectMany(inventory => inventory.Goods).Any(good => !good.Known))
+        if (!YieldFacts.Classified) yield return TimberbornInitialCompositionGap.UnclassifiedYield;
+        if (YieldFacts.HasUnknownGood || Inventories.SelectMany(inventory => inventory.Goods).Any(good => !good.Known))
             yield return TimberbornInitialCompositionGap.UnknownGoodProfile;
         if (Shape == TimberbornInitialBodyShape.Vegetation && BodyProfile.Type != "bush")
             yield return TimberbornInitialCompositionGap.VegetationProfileMismatch;

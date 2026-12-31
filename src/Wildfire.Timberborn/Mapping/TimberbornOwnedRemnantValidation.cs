@@ -111,7 +111,7 @@ internal static class TimberbornOwnedRemnantValidation
                 continue;
             }
             bool supported = stocked ? remnant.SupportsHarvestedTreeStock : remnant.SupportsEmptyTreeRemnant;
-            if (!supported || body.Yields.Any(value => value.Role == TimberbornCapturedYieldRole.Cuttable && value.ActualAmount != 0))
+            if (!supported || body.YieldFacts.HasRemainingCuttableYield)
                 throw new NotSupportedException("Native tree remnant needs completed burn receipts or verified empty native harvest state.");
             // Empty harvest archives the original slots without resetting damage.
             if (!stocked) detached.Add(remnant.EntityId);

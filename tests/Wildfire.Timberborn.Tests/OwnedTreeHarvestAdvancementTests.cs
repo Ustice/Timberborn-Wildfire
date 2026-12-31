@@ -184,6 +184,31 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void RemnantChecksAllWoodEvenWithoutAnUnambiguousPrimaryYield()
+    {
+        using var f = new Fixture([Tree(A, 3)]);
+        var history = f.Save().OwnedMaterial!.History!;
+        var fruit = new TimberbornNamedYieldMaterial(TimberbornCapturedYieldRole.Gatherable,
+            "Fruit", "PineResin", 1, "PineResin", 1, false, true);
+        var empty = new TimberbornNamedYieldMaterial(TimberbornCapturedYieldRole.Cuttable,
+            "Wood", "Log", 0, "Log", 2, false, false);
+        var full = new TimberbornNamedYieldMaterial(TimberbornCapturedYieldRole.Cuttable,
+            "OtherWood", "Log", 1, "Log", 2, false, true);
+
+        HashSet<Guid> Read(params TimberbornNamedYieldMaterial[] yields)
+        {
+            var body = new TimberbornInitialMaterialBody(A, "Pine", TimberbornInitialBodyShape.Tree,
+                Tree(A, 3).Footprint, yields, [], null);
+            var current = new TimberbornOwnedRestoreObservation(f.Current.CurrentWorld, [body],
+                [new(A, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [], supportsEmptyTreeRemnant: true)]);
+            return TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(current, history, (_, _) => 0);
+        }
+
+        Assert.Equal(A, Assert.Single(Read(empty, fruit)));
+        Assert.Throws<NotSupportedException>(() => Read(empty, fruit, full));
+    }
+
+    [Fact]
     public void PartialRemnantReadUsesTheOriginalOwnerAndProgressAcrossGaps()
     {
         using var f = new Fixture([Tree(A, 3), Building(B, 4), Tree(C, 5)]);
