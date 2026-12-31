@@ -129,6 +129,33 @@ and counts complete fire periods at each speed. Negative timing changes
 mean the later build took less time. To estimate Wildfire’s share
 of the cost, use the paired test on a save both configurations can load intact.
 
+### Query several replays together
+
+Build a private SQLite file from matching 288-tick phase or presentation
+recordings with Steam receipts and population counts. Use Python 3.11+
+with SQLite serialization. The output must be a new file.
+
+```sh
+python3 -B scripts/qa/baseline/sweep_index.py artifacts/farm.sqlite TRIAL_A TRIAL_B --resumed
+sqlite3 artifacts/farm.sqlite "SELECT tick, min(peak_ms), max(peak_ms)
+  FROM steady WHERE due AND version <> 'control' GROUP BY tick
+  HAVING min(peak_ms) >= 42 ORDER BY tick"
+```
+
+This finds scheduled ticks with a frame of at least 42 ms in every player run.
+Omit `--resumed` for a fresh fire clock. Add `--control RECORDER_TRIAL` for
+a matched recorder-only run. The control uses the same clock for comparison.
+On a modded save it can lose buildings or jobs even if population matches.
+Check older recordings for unreported graphics overrides before comparing.
+
+`runs` identifies each trial and package. `population` holds the shared
+schedule and counts. `ticks` records all 288 phase measurements.
+`frames` keeps individual intervals within 287 complete tick windows,
+with missing CPU measurements stored as NULL. `steady` shows ticks 3–95
+at each speed, excluding warmup and speed transitions. `collections`
+includes callback gaps between ticks. Rebuild from the original recordings
+when adding runs. Keep trial data and the index local.
+
 ### Where does the extra time fall in the native tick?
 
 Use the same save, package and settings as the three-speed comparison.

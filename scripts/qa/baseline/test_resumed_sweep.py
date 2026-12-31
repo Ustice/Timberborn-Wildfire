@@ -1,8 +1,10 @@
 import base64
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import struct
 from tempfile import TemporaryDirectory
 import unittest
@@ -11,6 +13,7 @@ import zipfile
 
 from compare import audit_trial
 from resumed_sweep import report
+import sweep_index
 
 
 class ResumedSweepTests(unittest.TestCase):
@@ -138,3 +141,75 @@ class ResumedSweepTests(unittest.TestCase):
             path.write_text(bad)
             with self.assertRaisesRegex(ValueError, "GPU tick"):
                 report(self.folder)
+
+    def index_inputs(self):
+        # The real archive and package audits are tested separately.
+        root = self.folder
+        (root / "player-package.json").write_text("{}")
+        (root / "probe/manifest.json").write_text('{"Version":"1"}')
+        (root / "completed-lock").mkdir()
+        (root / "completed-lock/lock.json").write_text('{"branch":"experimental"}')
+        build = dict(branch="experimental", build="1", manifest="2", managedSha256="b"*64,
+                     managedCount=10, version="test")
+        (root / "steam-build.json").write_text(json.dumps(dict(build, mod="1", probes=1)))
+        (root / "game.log").write_text((root / "game.log").read_text() +
+            "Opening file: /test/ExperimentalSaves/trial/trial.timber\n"
+            "wildfire_timberborn_compatibility_probe_result ok\n")
+        control = shutil.copytree(root, root.parent / "control")
+        (control / "copy/trial.timber").rename(control / "copy/control.timber")
+        (control / "baseline").write_text("control")
+        (control / "steam-build.json").write_text(json.dumps(dict(build, recorder="1")))
+        lines = (root / "game.log").read_text().splitlines()
+        (control / "game.log").write_text("\n".join(
+            line.replace("trial", "control").replace("- Wildfire", "- Frame Recorder")
+            for line in lines if not line.startswith("wildfire_")) + "\n")
+        for dll in (control / "probe/Scripts").glob("Wildfire.*"):
+            dll.unlink()
+        return root.parent / "test.sqlite", control
+
+    def test_index_aligns_control_to_saved_phase_and_keeps_incomplete_tail_out_of_windows(self):
+        output, control = self.index_inputs()
+        sweep_index.write(output, [self.folder], control, resumed=True)
+        with closing(sqlite3.connect(output)) as db:
+            self.assertEqual(db.execute("SELECT version, due FROM runs JOIN ticks USING(run) "
+                                        "WHERE tick=1 ORDER BY run").fetchall(), [("1", 1), ("control", 1)])
+            self.assertEqual(db.execute("SELECT count(*) FROM ticks").fetchone(), (576,))
+            self.assertEqual(db.execute("SELECT count(*) FROM windows").fetchone(), (574,))
+            self.assertEqual(db.execute("SELECT count(*),sum(slow_frames) FROM steady").fetchone(), (558, 558))
+            self.assertEqual(db.execute("SELECT count(cpu_ms) FROM frames").fetchone(), (0,))
+        with self.assertRaises(FileExistsError):
+            sweep_index.write(output, [self.folder], control, resumed=True)
+
+    def test_index_preserves_between_tick_collection_and_late_unity_gap(self):
+        output, _ = self.index_inputs()
+        # A collection between the final two native ticks. Only the
+        # second Unity interval in tick 287's window exceeds 25 ms.
+        for name, lines in (
+                ("native", ["288\t11510\t287\t287\t1\t1", "289\t11520\t288\t288\t1\t1"]),
+                ("unity", ["288 287 16000", "289 289 40000"]),
+                ("phases", ["288 11510 11511 11511 8"])):
+            path = self.folder / (name + ".tsv")
+            path.write_text("\n".join(path.read_text().splitlines()[:-1] + lines))
+        log = self.folder / "game.log"
+        log.write_text(log.read_text().replace("frames=289", "frames=290"))
+        sweep_index.write(output, [self.folder], resumed=True)
+        with closing(sqlite3.connect(output)) as db:
+            self.assertEqual(db.execute("SELECT from_tick,to_tick,gap_ms FROM collections").fetchall(),
+                             [(287, 287, 30)])
+            self.assertEqual(db.execute("SELECT tick_ms,peak_ms FROM windows WHERE tick=287").fetchone(), (16, 40))
+
+    def test_index_refuses_mixed_inputs_before_writing(self):
+        output, control = self.index_inputs()
+        for file, before, after, reason in [
+                ("population.tsv", "145\t10", "145\t11", "population"),
+                ("game.log", "origin=300", "origin=301", "schedule"),
+                ("game.log", "start screen", "start other", "display"),
+                ("local-source", self.seal, "e"*64, "sources")]:
+            path = control / file
+            original = path.read_text()
+            with self.subTest(file=file, change=after):
+                path.write_text(original.replace(before, after))
+                with self.assertRaisesRegex(ValueError, reason):
+                    sweep_index.write(output, [self.folder], control, resumed=True)
+                self.assertFalse(output.exists())
+                path.write_text(original)
