@@ -1,7 +1,39 @@
 from copy import deepcopy
 import unittest
 
-from harvest import check_restart, check_spent, check_wheat_handoff, jobs
+from harvest import check_receipts, check_restart, check_spent, check_wheat_handoff, jobs
+
+
+class HarvestReceipts(unittest.TestCase):
+    crop = "HARVEST crop=hit result=Applied loss=2"
+    walking = "HARVEST crop=walking result=Applied loss=2"
+    other = "HARVEST completed=other paid=2 remaining=0"
+    finish = "HARVEST finished"
+
+    def test_both_claims_lose_exactly_two_units_once_before_the_neighbor_collects(self):
+        check_receipts("farm-burn", "\n".join([self.crop, self.walking, self.other, self.finish]))
+        for hit in ("", self.crop + "0", self.crop + "\n" + self.crop, self.crop.replace("Applied", "Failed")):
+            with self.subTest(hit=hit), self.assertRaises(ValueError):
+                check_receipts("farm-burn", "\n".join([hit, self.walking, self.other, self.finish]))
+
+    def test_reload_cannot_repeat_a_burn_or_pay_a_burned_worker(self):
+        for mode, burn in (("harvest", "HARVEST death=Applied stump=Applied"), ("farm", self.crop)):
+            check_receipts(mode+"-resume", "\n".join([self.other, self.finish]))
+            for extra in (burn, self.other, self.other.replace("other", "hit"), self.finish):
+                with self.subTest(mode=mode, extra=extra), self.assertRaises(ValueError):
+                    check_receipts(mode+"-resume", "\n".join([extra, self.other, self.finish]))
+
+    def test_controls_allow_independent_workers_to_finish_in_either_order(self):
+        hit = self.other.replace("other", "hit")
+        for first, second in ((hit, self.other), (self.other, hit)):
+            check_receipts("harvest-control", "\n".join([first, second, self.finish]))
+        with self.assertRaises(ValueError):
+            check_receipts("harvest-control", "\n".join([hit, self.finish, self.other]))
+
+    def test_dry_wheat_cannot_hide_an_unexpected_payment_label(self):
+        check_receipts("grain-dry", self.finish)
+        with self.assertRaises(ValueError):
+            check_receipts("grain-dry", self.other + "\n" + self.finish)
 
 
 class InterruptedHarvest(unittest.TestCase):

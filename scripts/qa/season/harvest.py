@@ -117,6 +117,31 @@ def check_wheat_handoff(actors, empty, origin, dry):
         require(released(empty[worker]["Components"]), "Paid wheat job still holds a claim or cargo")
 
 
+def check_receipts(mode, log):
+    """Terminal actions run while paused. Only normal work can pay out afterwards."""
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    receipts = re.findall(r"^HARVEST ((?:crop|death|completed|finished)\b.*)$", log, re.M)
+    losses = {
+        "farm-burn": ["crop=hit result=Applied loss=2", "crop=walking result=Applied loss=2"],
+        "harvest-burn": ["death=Applied stump=Applied"],
+    }.get(mode, [])
+    require(receipts and receipts[-1] == "finished", "Missing harvest finish")
+    require(receipts[:len(losses)] == losses, "Missing or incorrect burn receipts")
+
+    # Neighboring workers can finish in either order. Each can be paid only once.
+    labels = {
+        "farm-control": CROPS.values(),
+        "harvest-control": OAKS.values(),
+        "grain-spark": ["wheat"],
+        "grain-dry": [],
+    }.get(mode, ["other"])
+    amount = 3 if mode == "grain-spark" else 2
+    expected = sorted(f"completed={label} paid={amount} remaining=0" for label in labels)
+    payments = receipts[len(losses):-1]
+    require(sorted(payments) == expected, "Unexpected burn or harvest payment")
+    return payments
+
+
 def audit_grain(folder, log, observed, end, dry):
     for stage, stock in (("opening", 48), ("room", 42)):
         farm, = [c for c in entities(folder/f"{stage}.timber").values()
@@ -135,10 +160,8 @@ def audit_grain(folder, log, observed, end, dry):
     require(not projection(claim) and claim.cells[origin] & 15 and claim.cells[origin] >> 10 & 3,
             "Expected a clean field and damp wheat")
     burning = [t for t, cells in fields.items() if origin in cells and cells[origin][0] >> 13 and cells[origin][0] & 15]
-    completed = re.findall(r"^HARVEST completed=wheat paid=(-?\d+) remaining=(-?\d+)$", log, re.M)
-    print("Wheat reserved", claim.tick, "cell", origin, "flames", burning, "harvest", completed)
+    print("Wheat reserved", claim.tick, "cell", origin, "flames", burning)
     require(bool(burning) == dry, "Unexpected ignition")
-    require(completed == ([] if dry else [("3", "0")]), "Unexpected harvest after spark")
 
 
 def audit(folder, source):
@@ -150,8 +173,7 @@ def audit(folder, source):
     require(re.fullmatch(r"(farm|harvest)-(control|burn|resume)|grain-(dry|spark)", mode)
             and digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Wrong harvest setup")
     log = (folder/"game.log").read_text()
-    require("HARVEST finished" in log and not re.search(
-        r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    paid = check_receipts(mode, log)
     opening, end = [Reading(folder/file, 128) for file in ("opening.timber", "end.timber")]
     anchor, tick, duration = (221*768+79, 2874, 48) if farm else (452*768+351, 0, 12)
     require(opening.tick == tick and opening.time == anchor, "Wrong harvest clock")
@@ -159,14 +181,20 @@ def audit(folder, source):
     check_elapsed(opening, end, observed)
     if mode.startswith("grain-"):
         require(digest(source) == SOURCE, "Unexpected farm")
-        return audit_grain(folder, log, observed, end, mode == "grain-dry")
+        audit_grain(folder, log, observed, end, mode == "grain-dry")
+        print(mode, paid)
+        return
     require(end.tick == tick + duration, "Unexpected end of harvest")
     opened = world(opening.path)
     before = components(opened[1])
     if resume:
         check_archive(source.parent)
         require(check_player(source.parent) == kit and source.name == "spent.timber", "Wrong restart")
-        require((source.parent/"factory-day").read_text() == mode.replace("resume", "burn"), "Wrong burn fixture")
+        burn = mode.replace("resume", "burn")
+        require((source.parent/"factory-day").read_text() == burn, "Wrong burn fixture")
+        require(digest(source.parent/"copy"/(source.parent.name+".timber")) == (FARM if farm else SOURCE),
+                "Unexpected burn source")
+        check_receipts(burn, (source.parent/"game.log").read_text())
         check_restart(world(source), opened)
         original = entities(source.parent/"opening.timber")
         pair = jobs(original, farm)
@@ -174,21 +202,13 @@ def audit(folder, source):
     else:
         require(digest(source) == (FARM if farm else SOURCE), "Unexpected harvest source")
         pair = jobs(before, farm)
-        if mode == "farm-burn":
-            require(all(f"HARVEST crop={label} result=Applied loss=2" in log for label in ("hit", "walking")),
-                    "Missing crop losses")
-        if mode == "harvest-burn":
-            require("HARVEST death=Applied stump=Applied" in log, "Missing terminal burn")
         if mode.endswith("-burn"):
             check_spent(before, entities(folder/"spent.timber"), pair)
-    results = sorted(re.findall(r"^HARVEST completed=(\w+) paid=(-?\d+) remaining=(-?\d+)$", log, re.M))
-    expected = sorted(pair) if mode.endswith("-control") else ["other"]
-    require(results == [(label, "2", "0") for label in expected], "Missing, repeated or overdrawn harvest")
     after = entities(end.path)
     for worker, plant in pair.values():
         claim = after[worker].get("YielderRemover", {}).get("ReservedYielder", "")
         require(not claim.startswith(plant + ":"), "Worker still assigned to original plant")
-    print(mode, "paid", results, "steps", end.tick-opening.tick)
+    print(mode, paid, "steps", end.tick-opening.tick)
 
 
 if __name__ == "__main__":

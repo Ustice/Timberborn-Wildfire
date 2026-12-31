@@ -1346,7 +1346,10 @@ Each burn invokes the production terminal actions while paused, with
 workers already assigned. Kohlrabi has no fuel in this fixture. Forcing
 its final damage tests the adapter alone. Pass the ID of each burn
 trial to its resume command to restart from the exact post-damage
-save. Check that the worker loses both the exhausted offer and its
+save. The audit requires one applied loss of two units per damaged
+crop or one applied death and stump pair for the oak. A restart checks
+the original burn receipts and rejects any repeated burn or payment to
+a worker who lost the claim. Check that the worker loses both the exhausted offer and its
 delivery reservation. The native offer must match a single fixed reservation
 at that workplace’s output. An oak offering eight logs can have a two-log
 pickup. Compare the slot to the worker’s reserved amount. A neighbor should
