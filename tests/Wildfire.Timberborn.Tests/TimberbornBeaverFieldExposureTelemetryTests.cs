@@ -5,6 +5,23 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornBeaverFieldExposureTelemetryTests
 {
     [Fact]
+    public void PositionSamplesReuseIdTextOnlyWhileTheSameResidentOccupiesTheSlot()
+    {
+        var ids = new ResidentIdText();
+        var first = Guid.Parse("01234567-89ab-cdef-0123-456789abcdef");
+        var next = Guid.Parse("01234567-89ab-cdef-0123-456789abcdee");
+        var original = ids.Format(0, first);
+        Assert.Equal(next.ToString(), ids.Format(1, next));
+        Assert.Same(original, ids.Format(0, first));
+
+        // Death moves a survivor forward. A newborn can reuse the vacated slot.
+        Assert.Equal(next.ToString(), ids.Format(0, next));
+        Assert.Equal(Guid.Empty.ToString(), ids.Format(1, Guid.Empty));
+        Assert.Equal(first.ToString(), original);
+        Assert.Equal(first.ToString(), ids.Format(0, first));
+    }
+
+    [Fact]
     public void BeaverWorldPositionMapsUnityVerticalToFireGridZ()
     {
         FireGrid grid = new(50, 50, 23);

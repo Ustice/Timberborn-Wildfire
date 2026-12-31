@@ -14,8 +14,9 @@ public interface ITimberbornBeaverPositionProvider
 public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberbornBeaverPositionProvider
 {
     private readonly EntityRegistry _entityRegistry;
-
     private readonly CharacterPopulation _population;
+
+    private readonly ResidentIdText _ids = new();
 
     public TimberbornEntityRegistryBeaverPositionProvider(EntityRegistry entityRegistry, CharacterPopulation population)
     {
@@ -37,15 +38,17 @@ public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberborn
                 var character = characters[i];
                 if (!character.Alive || !character.TryGetComponent(out Beaver _)) continue;
                 var entity = character.GetComponent<EntityComponent>();
-                if (!ReferenceEquals(_entityRegistry.GetEntity(entity.EntityId), entity)) continue;
-                if (TryReadPosition(entity, grid) is { } sample) beavers.Add(sample);
+                var id = entity.EntityId;
+                if (!ReferenceEquals(_entityRegistry.GetEntity(id), entity)) continue;
+                if (TryReadPosition(entity, grid, _ids.Format(beavers.Count, id)) is { } sample)
+                    beavers.Add(sample);
             }
 #if WILDFIRE_VERIFY_PROJECTION
             // A dead beaver may still have a body in the registry for many
             // ticks. It is no longer a candidate for coughing or heat exposure.
             var registry = _entityRegistry.Entities
                 .Where(static entity => entity.TryGetComponent(out Beaver _) && entity.GetComponent<Character>().Alive)
-                .Select(entity => TryReadPosition(entity, grid))
+                .Select(entity => TryReadPosition(entity, grid, entity.EntityId.ToString()))
                 .Where(static sample => sample.HasValue)
                 .Select(static sample => sample!.Value)
                 .OrderBy(static sample => sample.BeaverId, StringComparer.Ordinal);
@@ -63,7 +66,7 @@ public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberborn
         }
     }
 
-    private static TimberbornBeaverPositionSample? TryReadPosition(EntityComponent entity, FireGrid grid)
+    private static TimberbornBeaverPositionSample? TryReadPosition(EntityComponent entity, FireGrid grid, string beaverId)
     {
         Vector3 position = entity.Transform.position;
         Vector3Int? coordinates = WorldToFireGridCoordinates(position, grid);
@@ -73,7 +76,7 @@ public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberborn
         }
 
         return new TimberbornBeaverPositionSample(
-            entity.EntityId.ToString(),
+            beaverId,
             coordinates.Value.x,
             coordinates.Value.y,
             coordinates.Value.z,
@@ -109,5 +112,22 @@ public sealed class TimberbornEntityRegistryBeaverPositionProvider : ITimberborn
         }
 
         return new TimberbornBeaverFireGridCoordinates(x, y, z);
+    }
+}
+
+// Native population slots can shift after a death. Reuse only the text
+// for an exact ID match, never a character, position or eligibility check.
+internal sealed class ResidentIdText
+{
+    private (Guid Id, string Text)[] _slots = Array.Empty<(Guid, string)>();
+
+    internal string Format(int slot, Guid id)
+    {
+        if (slot >= _slots.Length)
+            Array.Resize(ref _slots, Math.Max(slot + 1, 2 * _slots.Length));
+        ref var entry = ref _slots[slot];
+        if (entry.Text is null || entry.Id != id)
+            entry = (id, id.ToString());
+        return entry.Text;
     }
 }
