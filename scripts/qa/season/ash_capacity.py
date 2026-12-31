@@ -2,11 +2,49 @@
 from pathlib import Path
 import sys
 
-from ash import clean_changes, field, same_ash
+from ash import check_settled_ash, clean_changes, field, same_ash
 from ash_team import gatherer_balance
-from check import Reading, check_archive, check_package, digest, require
-from deck import at, world
+from check import Reading, check_archive, check_package, require
+from deck import at
+from ironfire import read_restart
+from rebuild import read_save
 from traffic import audit as audit_traffic
+
+
+def check_panel(log):
+    rows = [line for line in log.splitlines() if line.startswith("ASH_CAP ")]
+    expected = [f"ASH_CAP stage={stage} work={stage != 2} stock=20 warn=False empty=False"
+                for stage in range(1, 6)]
+    require(rows == expected, "Expected five full-bin readings in shift order without a warning")
+
+
+def check_shift(opening, current, worked_part, stage):
+    # This fixture starts at dawn. Compare the saved schedule and day clock
+    # independently of the panel's AreWorkingHours reading.
+    hours = 1 if stage <= 2 else 16
+    require(abs(worked_part * 24 - hours) < 0.0001, "Wrong saved shift length")
+    elapsed = current.time - opening.time
+    working = current.time % 768 < hours * 32
+    require(current.day == opening.day and working == (stage != 2),
+            "Checkpoint outside the expected shift")
+    require(0 <= current.phase < 10_000_000 and current.seed == opening.seed and
+            (current.tick - opening.tick) * 10_000_000 + current.phase - opening.phase == elapsed * 6_000_000,
+            "Fire and native clocks diverged")
+
+
+def check_full_bin(entities, flag_id, mixed):
+    flag = at(entities, "GathererFlag.IronTeeth", 59, 65, 16)
+    require(flag["Id"] == flag_id, "Replaced the original Gatherer Flag")
+    stored = check_outputs(flag, mixed)
+    totals, trips = gatherer_balance(entities)
+    require(not trips and totals == stored, "Expected all ash in the flag")
+    # No worker can still own inbound capacity once all twenty slots are full.
+    output = flag_id + ":Wildfire.FertileAshOutput"
+    for entity in entities.values():
+        claims = entity["Components"].get("GoodReserver", {})
+        require(claims.get("CapacityReservation", {}).get("Inventory") != output,
+                "Worker still holds a slot at the full flag")
+    return totals
 
 
 def check_outputs(flag, mixed):
@@ -25,9 +63,15 @@ def check_outputs(flag, mixed):
         expected["Inventory:Wildfire.FertileAshOutput"] = [("ContaminatedAsh", 2), ("FertileAsh", 18)]
         expected["Inventory:SimpleOutputInventory"] = [("Berries", 3)]
     require(goods == expected, "Wrong goods in the flag's ash or plant output")
+    return dict(goods["Inventory:Wildfire.FertileAshOutput"])
 
 
 def check_ground(before, after, stage, traffic=None):
+    if stage != 5:
+        require(after.tick > before.tick, "Expected a later fire step")
+    if stage == 1:
+        check_settled_ash(before, after)
+        return
     if stage == 4:
         # Only one clean deposit can supply the slot opened at stage 3.
         changes = clean_changes(before, after)
@@ -63,29 +107,25 @@ def check_pickup(lines, opened, refilled, cell):
 def audit(folder, source):
     check_archive(folder)
     check_package(folder, "SeasonObserver")
-    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Wrong source")
+    _, opening = read_restart(folder, source)
+    _, original = read_save(source)
+    flag_id = at(original, "GathererFlag.IronTeeth", 59, 65, 16)["Id"]
     log = (folder/"game.log").read_text()
     require("SEASON failed" not in log and "Exception:" not in log, "Native failure")
     traffic = audit_traffic(folder, complete=True) if (folder / "traffic").exists() else None
-    previous = None
+    check_panel(log)
+    previous = opening
     for stage in range(1, 6):
         path = folder/f"stock-{stage}.timber"
-        _, entities = world(path)
-        totals, trips = gatherer_balance(entities)
-        units = totals["FertileAsh"]
-        require(totals["ContaminatedAsh"] == (2 if stage == 5 else 0), "Unexpected contaminated ash total")
+        saved, entities = read_save(path)
         current = Reading(path, 128)
-        if previous is not None:
-            check_ground(previous, current, stage, traffic)
+        check_ground(previous, current, stage, traffic)
+        check_shift(opening, current, saved["WorkingHoursManager"]["WorkedPartOfDay"], stage)
+        totals = check_full_bin(entities, flag_id, mixed=stage == 5)
         previous = current
         ground = field(current)
-        expected = 18 if stage == 5 else 20
-        require(f"ASH_CAP stage={stage} work={stage != 2} stock=20 warn=False empty=False" in log,
-                f"Wrong shift, idle warning or empty inventory at checkpoint {stage}")
-        check_outputs(at(entities, "GathererFlag.IronTeeth", 59, 65, 16), mixed=stage == 5)
-        require(not trips and units == expected, "Expected all fertile ash in the flag")
         require(ground == (41 if stage < 4 else 40), "Expected one replacement after freeing space")
-        print(stage, "ground", ground, "fertile stock", units)
+        print(stage, "ground", ground, "fertile stock", totals["FertileAsh"])
 
 
 if __name__ == "__main__":

@@ -1598,8 +1598,10 @@ with the survey archive to reload the saved carrier before delivery.
 
 Run `bun scripts/qa/season/ash.ts GROVE capacity` on a disposable copy.
 The observer fills the flag with 20 fertile ash, shortens the shift, then
-reopens it. The ash amount and grade on each tile must match across the
-break. After the observer frees one slot, exactly one clean deposit must
+reopens it. Check the saved working hours against the panel and native clock.
+The same flag must have no inbound booking at any full checkpoint. After
+the suspended ash settles below the oak, each pile must keep its amount
+and grade through the break. Once a slot opens, exactly one clean deposit must
 lose one unit and the flag must refill. Compare stock-1.png (ash only)
 with stock-5.png (mixed grades and berries). For the last checkpoint the
 observer pauses the clock, swaps two units for contaminated ash and adds

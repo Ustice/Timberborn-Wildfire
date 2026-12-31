@@ -101,16 +101,19 @@ def check_stumps(folder, settled):
     print("Three stumps removed, all ash amounts and contamination unchanged")
 
 
+def check_settled_ash(start, settled):
+    # The suspended unit joins the existing deposit below the oak.
+    upper = 65 + 128*(54 + 128*17)
+    require(field(settled) == field(start) == 41 and
+            clean_changes(start, settled) == {upper: (1, 0), upper - 128*128: (2, 3)},
+            "Unexpected ash change before the first trip")
+
+
 def check_settling(folder, start):
-    # The first step settles the suspended unit into the existing deposit
-    # below the oak. No worker has removed any ash yet.
     path = folder / "settled.timber"
     settled = Reading(path, 128)
-    upper = 65 + 128*(54 + 128*17)
-    changes = clean_changes(start, settled)
-    require(settled.tick == start.tick+1 and field(settled) == field(start) == 41 and
-            changes == {upper: (1, 0), upper - 128*128: (2, 3)},
-            "Unexpected ash change before the first trip")
+    require(settled.tick == start.tick + 1, "Missed the first fire step")
+    check_settled_ash(start, settled)
     _, entities = world(path)
     require(stock(entities) == 0 and not any("Wildfire.AshHarvestExecutor" in e["Components"] for e in entities.values()),
             "Work had already started at the first fire step")
