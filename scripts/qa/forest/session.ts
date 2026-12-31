@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { processExists } from "./mac-session";
-import { withProbeFiles } from "./archived-adapter";
+import { adapterName, archivedProbe, withProbeFiles } from "./archived-adapter";
 import { type Branch, saveDirectory } from "./steam";
 
 export function checksum(file: string) {
@@ -36,13 +36,30 @@ function originalCopy(backup: string, relative: string, name: string, siblings: 
 
 class PendingMirror extends Error {}
 
-function digestTree(folder: string, backup?: string, emptyMirrors?: string[]) {
+type TreeMode = { backup: string } | { emptyMirrors: string[] } | { packedAdapter: string };
+
+function digestTree(folder: string, mode?: TreeMode) {
+  const backup = mode && "backup" in mode ? mode.backup : undefined;
+  const emptyMirrors = mode && "emptyMirrors" in mode ? mode.emptyMirrors : undefined;
+  let pendingAdapter = mode && "packedAdapter" in mode ? mode.packedAdapter : undefined;
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
   function visit(relative: string) {
-    const names = readdirSync(join(folder, relative)).sort();
-    for (const name of names) {
+    const names = readdirSync(join(folder, relative));
+    // Only replay may supply the verified, missing DLL. It occupies its normal
+    // sorted position, including when other files follow it in Scripts.
+    const adapter = relative === "Scripts" && pendingAdapter;
+    if (adapter) {
+      if (names.includes(adapterName)) throw new Error("Adapter appeared during archive verification");
+      names.push(adapterName);
+    }
+    for (const name of names.sort()) {
       const key = join(relative, name);
+      if (adapter && name === adapterName) {
+        digest.update(key + "\0").update(adapter);
+        pendingAdapter = undefined;
+        continue;
+      }
       const path = join(folder, key);
       const entry = lstatSync(path);
       if (backup && entry.isFile() && originalCopy(backup, relative, name, names, path)) continue;
@@ -65,6 +82,7 @@ function digestTree(folder: string, backup?: string, emptyMirrors?: string[]) {
     }
   }
   visit("");
+  if (pendingAdapter) throw new Error("Missing Scripts directory for archived adapter");
   return digest.digest("hex");
 }
 
@@ -145,7 +163,7 @@ function preflight(layout: Layout, name: string) {
   const mirrors: string[] = [];
   try {
     if (inventory(layout.mod) === journal.staged) return mirrors;
-    if (digestTree(layout.mod, undefined, mirrors) === journal.staged && mirrors.length) return mirrors;
+    if (digestTree(layout.mod, { emptyMirrors: mirrors }) === journal.staged && mirrors.length) return mirrors;
   } catch (error) {
     // A file can disappear between readdir and lstat during synchronization.
     if (!(error instanceof PendingMirror || (error instanceof Error && "code" in error && error.code === "ENOENT"))) throw error;
@@ -185,17 +203,28 @@ export function requireStaged(layout: Layout, name: string) {
 
 // Recovery can preserve extra files. A closed lock alone is insufficient
 // evidence that the game ran with the exact probe we built.
+function stagedProbe(folder: string) {
+  return readJournal(join(folder, "completed-lock", "lock.json"), basename(folder)).staged;
+}
+
+function verifyProbe(staged: string, probe: string, packedAdapter?: string) {
+  if (digestTree(probe, packedAdapter ? { packedAdapter } : undefined) !== staged)
+    throw new Error("Archived probe differs from staged installation");
+}
+
 export function inspectArchivedProbe<T>(folder: string, read: (probe: string, packedDigest?: string) => T) {
-  const journal = readJournal(join(folder, "completed-lock", "lock.json"), basename(folder));
+  const staged = stagedProbe(folder);
   return withProbeFiles(folder, (probe, packedDigest) => {
-    if (inventory(probe) !== journal.staged)
-      throw new Error("Archived probe differs from staged installation");
+    verifyProbe(staged, probe);
     return read(probe, packedDigest);
   });
 }
 
 export function requireArchivedProbe(folder: string) {
-  return inspectArchivedProbe(folder, (_, packedDigest) => packedDigest);
+  const staged = stagedProbe(folder);
+  const { probe, packed } = archivedProbe(folder);
+  verifyProbe(staged, probe, packed?.digest);
+  return packed?.digest;
 }
 
 export function restore(layout: Layout, name: string) {
@@ -209,7 +238,7 @@ export function restore(layout: Layout, name: string) {
     if (inventory(p.backup) !== journal.original) throw new Error("Original mod backup differs");
     const staged = existsSync(layout.mod);
     if (staged && inventory(layout.mod) !== journal.staged) {
-      if (digestTree(layout.mod, p.backup) !== journal.staged) throw new Error("Another mod replaced the probe");
+      if (digestTree(layout.mod, { backup: p.backup }) !== journal.staged) throw new Error("Another mod replaced the probe");
       console.warn("Verified all probe files. Preserving extra copies in the private trial archive.");
     }
     // Steam can reopen the game while a synchronized installation is being hashed.

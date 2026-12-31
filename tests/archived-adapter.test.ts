@@ -23,6 +23,7 @@ function fixture() {
   const member = name + "/probe/Scripts/Wildfire.Timberborn.dll";
   const dll = join(runs, member);
   writeFileSync(observer, "observer");
+  writeFileSync(join(probe, "Scripts/Z.dll"), "last");
   writeFileSync(dll, "adapter");
   const journal = { task: "forest-drill", name, pid: 1, original: "0".repeat(64), staged: inventory(probe) };
   writeFileSync(join(folder, "completed-lock/lock.json"), JSON.stringify(journal));
@@ -47,6 +48,22 @@ test("an archived DLL satisfies the original journal only for a read-only replay
   expect(readFileSync(dll, "utf8")).toBe("changed");
 });
 
+test("digest-only replay verifies the full sorted inventory without writing a scratch probe", () => {
+  const { folder, probe, observer, entry } = fixture();
+  const last = join(probe, "Scripts/Z.dll");
+
+  const previous = process.env.TMPDIR;
+  try {
+    process.env.TMPDIR = observer; // A regular file cannot contain a temporary directory.
+    expect(requireArchivedProbe(folder)).toBe(entry.dll_sha256);
+    writeFileSync(last, "changed");
+    expect(() => requireArchivedProbe(folder)).toThrow("Archived probe differs");
+  } finally {
+    if (previous === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = previous;
+  }
+});
+
 test("archive verification rejects tampered receipts, packs and unrelated trial changes", () => {
   const { folder, marker, entry, observer, dll, pack } = fixture();
   for (const edit of [{ trial: "wrong" }, { archive: "../group-001.tar.zst" },
@@ -61,6 +78,15 @@ test("archive verification rejects tampered receipts, packs and unrelated trial 
   writeFileSync(pack, "broken");
   expect(() => requireArchivedProbe(folder)).toThrow();
   expect(existsSync(dll)).toBe(false);
+});
+
+test("a packed adapter must contribute to the exact Scripts directory in the journal", () => {
+  const { folder, probe, journal } = fixture();
+  // Case-insensitive filesystems can resolve Scripts even if the recorded name differs.
+  renameSync(join(probe, "Scripts"), join(probe, "scripts"));
+  journal.staged = inventory(probe);
+  writeFileSync(join(folder, "completed-lock/lock.json"), JSON.stringify(journal));
+  expect(() => requireArchivedProbe(folder)).toThrow();
 });
 
 test("a linked Scripts folder cannot receive extracted files", () => {

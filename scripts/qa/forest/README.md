@@ -167,10 +167,10 @@ Generate the matching editor replay with GroveForestStudy.Windows and the forest
 Older closed trials may have an `archived-adapter.json` receipt beside the
 probe. Keep the matching `archives-*` directory beside `drills`. Replay
 checks use the system tar with Zstandard support to read just the missing
-adapter. They verify the archive and library checksums, then check a temporary
-copy of the complete probe against the original staging journal. The copy
-lasts only for the synchronous inspection. A local DLL always takes precedence,
-so an archive cannot hide changes to an unpacked trial.
+adapter. They verify both checksums and include the adapter in its original
+position when comparing the file inventory with the staging journal. Only
+readers that need the full package create a temporary copy. A local DLL always
+takes precedence, so an archive cannot hide changes to an unpacked trial.
 
 Use `requireArchivedProbe` to verify a recording or `inspectArchivedProbe` when
 you need to read the full package. Python audits use `player_receipt`. These

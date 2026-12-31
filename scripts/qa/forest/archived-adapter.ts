@@ -3,7 +3,8 @@ import { cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-const assembly = "Scripts/Wildfire.Timberborn.dll";
+export const adapterName = "Wildfire.Timberborn.dll";
+const assembly = "Scripts/" + adapterName;
 const limit = 32 * 1024 ** 2;
 
 function hash(bytes: Buffer) {
@@ -43,17 +44,23 @@ function unpack(folder: string, marker: string) {
   throw new Error("Missing or changed adapter archive");
 }
 
-// A synchronous reader can inspect a complete probe without modifying the
-// closed trial, exposing a partial restore to another audit or retaining DLLs.
-export function withProbeFiles<T>(directory: string, read: (probe: string, packedDigest?: string) => T) {
+export function archivedProbe(directory: string) {
   const folder = resolve(directory);
   const marker = join(folder, "archived-adapter.json");
   const probe = join(folder, "probe");
-  if (!existsSync(marker) || lstatSync(join(probe, assembly), { throwIfNoEntry: false })) return read(probe);
+  if (!existsSync(marker) || lstatSync(join(probe, assembly), { throwIfNoEntry: false })) return { probe };
   if (!lstatSync(marker).isFile() || existsSync(join(folder, "original")) ||
       !lstatSync(probe).isDirectory() || !lstatSync(join(probe, "Scripts")).isDirectory())
     throw new Error("Expected a closed archived probe");
-  const { bytes, digest } = unpack(folder, marker);
+  return { probe, packed: unpack(folder, marker) };
+}
+
+// A synchronous reader can inspect a complete probe without modifying the
+// closed trial, exposing a partial restore to another audit or retaining DLLs.
+export function withProbeFiles<T>(directory: string, read: (probe: string, packedDigest?: string) => T) {
+  const { probe, packed } = archivedProbe(directory);
+  if (!packed) return read(probe);
+  const { bytes, digest } = packed;
   const scratch = mkdtempSync(join(tmpdir(), "wildfire-probe-"));
   try {
     const copy = join(scratch, "probe");
