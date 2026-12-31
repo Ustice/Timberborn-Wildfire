@@ -7,15 +7,25 @@ This inventory traces the Mac tester package to the original models, sounds and 
 - The two assemblies are Wildfire.Core and Wildfire.Timberborn. The game supplies its own assemblies. The ZIP contains no Unity editor, Timberborn DLLs, Blender exporter or development dependencies.
 - [FireSounds.cs](../../src/Wildfire.Timberborn/Audio/FireSounds.cs) synthesizes the crackle, roar, wind gusts, spray and cough from original code when the world loads. No recorded samples or additional sound files ship.
 - Four Mac bundles and their manifests contain the fire simulation, diagnostic text, ash overlay and fire effects. The manifests list only Wildfire-generated inputs and no additional bundle dependencies. See the [shader sources](../../src/Wildfire.Unity).
-- The Mac .290 package has nine building meshes and six equipment meshes. The [fire response art project](../../art/fire-response/README.md) covers the original structures and gear. The [Misting Tower exporter](../../scripts/art/export_mist_tower.py) builds one mesh. The [Smoke Fan exporter](../../scripts/art/export_smoke_fan.py) builds the stationary housing and separate rotor. The [export notes](../../art/fire-response/GAME-ASSETS.md) identify Mechanistry’s Timbermesh exporter and explain how the models use materials provided by Timberborn. The [Warden attachment notes](../../art/fire-response/attachments/README.md) trace the split sprayer parts.
+- Nine building meshes and six equipment meshes use native materials supplied by Timberborn. The [export notes](../../art/fire-response/GAME-ASSETS.md) identify Mechanistry’s Timbermesh exporter. The [equipment test](../../tests/response-materials.test.ts) matches the six attachments to the adult blueprint.
 - Six building sprites, five goods sprites and five status sprites ship with metadata. Their [source check](#sprite-sources) covers every PNG in the mod.
 - The rest includes Timberborn blueprint data, localization and the mod manifest. Keep exported game references, development fixtures and the art preview mod out of the distribution. Keep game reference assets outside the code license.
 
-The full sprayer and prototype coat are preserved with the [art studies](../../art/fire-response/README.md). Neither is an attachment on a resident. The [equipment test](../../tests/response-materials.test.ts) compares the actual files with the attachment list in the adult blueprint.
+## Checking the artwork
+
+Run `python3 -B scripts/art/check_player_art.py` from a checkout with the two original icon commits below. The [check](../../scripts/art/check_player_art.py) rebuilds the art in a temporary folder and compares filenames and bytes against the [mod data](../../src/Wildfire.Timberborn/Data). [Package validation](../../scripts/release-package-validation.ts) separately compares the shipped files with that folder.
+
+All 15 models and 16 sprites matched Mac Experimental .329. The check used Blender 5.1.1, Timbermesh 1.2.0 in `~/repos/timbermesh` and `rsvg-convert` 2.61.3. Other tool versions may produce different bytes.
+
+## Model sources
+
+- The [Fire Bell and Warden Station](../../scripts/art/export_response_buildings.py) start with the [original GLBs](../../art/fire-response). The exporter adds the moving bell mechanism and water gauge.
+- The [tower](../../scripts/art/export_mist_tower.py), [fan housing and rotor](../../scripts/art/export_smoke_fan.py) and [four faction sensors](../../scripts/art/export_sensors.py) are generated in Blender.
+- The [bucket exporter](../../scripts/art/export_bucket.py) builds the pail and its removable water surface. The [Warden exporter](../../scripts/art/export_warden_attachments.py) fits the tank from the [split sprayer](../../art/fire-response/attachments/README.md) and builds the helmet, wand and hose. The one-piece sprayer and prototype clothing stay in the art studies.
 
 ## Sprite sources
 
-All sixteen PNGs in the verified .290 ZIP matched their sources byte for byte on December 27. Eleven were reproduced with `rsvg-convert` 2.61.3 at the SVGs’ intrinsic dimensions. The other five matched the original exports in Git.
+Eleven sprites come from SVGs at their intrinsic dimensions. For the five layered designs the check uses the original PNG exports in Git.
 
 | Sprites | Checked source |
 | --- | --- |
@@ -23,9 +33,9 @@ All sixteen PNGs in the verified .290 ZIP matched their sources byte for byte on
 | Sunflower oil, soap and foam | Three [goods SVGs](../reference/assets/goods-icons) |
 | Choking and damaged structure | [Choking](../../scripts/art/choking.svg) and [split timber](../../scripts/art/structure_damage.svg) |
 | Burned paw, burning structure and coughing | `status-burned.png`, `status-burning.png` and `status-coughing.png` from [7b29c127](https://github.com/Ustice/Timberborn-Wildfire/commit/7b29c1271d147529e376a7bf1feb48927b2c561d). All three carry the title “Status icon template”. The same change added the [Affinity document](../../image-templates/status-icon.afphoto) and [PSD](../../image-templates/status-icon.psd). |
-| Fertile and contaminated ash | `FertileAshIcon.png` and `ContaminatedAshIcon.png` from `b63dd9bb`, alongside the [ash artwork](../../image-templates/ash-types.afphoto) and [PSD](../../image-templates/ash-types.psd) |
+| Fertile and contaminated ash | `FertileAshIcon.png` and `ContaminatedAshIcon.png` from [b63dd9bb](https://github.com/Ustice/Timberborn-Wildfire/commit/b63dd9bb22ea7dcaab153da5e00dfa7f8c3f1eb0), alongside the [ash artwork](../../image-templates/ash-types.afphoto) and [PSD](../../image-templates/ash-types.psd) |
 
-The layered documents still match those commits. The checks establish which exports shipped. Confirm the origin of imported layers before a public Workshop release.
+The status template references Timberborn’s Hunger, Exhaustion and CultivationHalted icons. Matching the exported PNGs leaves the origin of individual layers unresolved. Before a public Workshop release, confirm which imported layers appear in the final status and ash icons.
 
 ## Workshop gallery
 

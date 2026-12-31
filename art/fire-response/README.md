@@ -47,7 +47,7 @@ The fan and bell parts merge in the static preview. The gameplay models use sepa
 - An [Iron Teeth Warden](../../docs/research/grove/warden.html) wears the helmet on the head attachment. The backpack carries the tank, hose and wand. The wand aims at the burning height, and the hose flexes during the spray. All four pieces hide off duty.
 - The [presentation code](../../src/Wildfire.Timberborn/FireResponse/Presentation) connects these parts to the animated character. The [equipment folder](../../src/Wildfire.Timberborn/Data/Equipment/FireResponse) contains only the six active attachments. The original [one-piece Iron Teeth sprayer](attachments/WardenSprayer.IronTeeth.timbermesh) and [coat](game-mod/Buildings/WildfirePreview/WardenCoat.timbermesh) remain available for comparison. The [hinged garment study](attachments/README.md#warden-skirt-study) has its own private fitting trial.
 
-To recreate the gameplay parts, [export the bucket](../../scripts/art/export_bucket.py) from the preview and [split the sprayer](../../scripts/art/split_warden_sprayer.py) before [exporting Warden attachments](../../scripts/art/export_warden_attachments.py). Both exporters use the official Blender plugin.
+The [bucket exporter](../../scripts/art/export_bucket.py) builds the pail and water directly. For the Warden, [split the sprayer](../../scripts/art/split_warden_sprayer.py) before [exporting the attachments](../../scripts/art/export_warden_attachments.py). Both exporters use the official Blender plugin. To compare all playable models and sprites without overwriting them, run the [artwork check](../../docs/release/asset-sources.md#checking-the-artwork).
 
 ## Faction refinement
 
@@ -74,7 +74,7 @@ To render the transparent sprites with librsvg from the repo root, keep the
 adjacent sprite metadata in place and run
 
 ```sh
-for name in FireBell WardenStation SmokeFan MistTower
+for name in FireBell WardenStation SmokeFan MistTower AirQualitySensor HeatSensor
 do
   rsvg-convert "art/fire-response/icons/$name.svg" -o "src/Wildfire.Timberborn/Data/Sprites/FireResponse/$name.png"
 done
