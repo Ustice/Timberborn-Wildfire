@@ -57,7 +57,9 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
         int count = owners.Count;
         if (_registered.Length < count) _registered = new RegisteredOwner[count + 128];
         else Array.Clear(_registered, count, _registered.Length - count);
-        int split = count / 2;
+        // Give the worker more lookups. The game thread also checks Unity
+        // validity on its own range before joining, then on the worker's range.
+        int split = count - count / 3;
         int first = SettledFieldWorker.ReadAlongside(() =>
         {
             for (int i = 0; i < split; i++) _registered[i] = Bind(owners[i]);
