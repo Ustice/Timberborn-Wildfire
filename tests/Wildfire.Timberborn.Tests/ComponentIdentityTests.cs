@@ -57,6 +57,24 @@ public sealed class ComponentIdentityTests
     }
 
     [Fact]
+    public void SnapshotKeepsExactSlotsWhenTheNativeListIsReused()
+    {
+        var first = new Component(1);
+        var equal = new Component(1);
+        var items = new List<Component>(64) { first, equal, first };
+        var snapshot = new NativeListSnapshot<Component>(items.AsReadOnlyList());
+
+        items.Clear();
+        items.AddRange([equal, first, equal]);
+
+        Assert.Collection(snapshot.Items,
+            item => Assert.Same(first, item),
+            item => Assert.Same(equal, item),
+            item => Assert.Same(first, item));
+        Assert.False(snapshot.Matches(items.AsReadOnlyList()));
+    }
+
+    [Fact]
     public void EmptyMembershipMatchesAgainOnlyAfterTheLastOwnerLeaves()
     {
         var items = new List<Component>();

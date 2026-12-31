@@ -15,6 +15,7 @@ internal sealed class NativeListSnapshot<T> where T : class
         private readonly int _version;
         public Stamp(List<T> source, int version) => (_source, _version) = (source, version);
 
+        internal T[]? CopyItems() => _source?.ToArray();
         internal bool Available => _source is not null;
         internal bool From(List<T> source) => ReferenceEquals(_source, source);
         internal bool Matches(Stamp other) =>
@@ -32,7 +33,9 @@ internal sealed class NativeListSnapshot<T> where T : class
     internal NativeListSnapshot(ReadOnlyList<T> current)
     {
         _stamp = Revision(current);
-        Items = current.ToArray();
+        // The native view enumerates without exposing its size to LINQ.
+        // Copy the probed list in one allocation when its layout is known.
+        Items = _stamp.CopyItems() ?? current.ToArray();
     }
 
     internal bool Matches(ReadOnlyList<T> current)
