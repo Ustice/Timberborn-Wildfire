@@ -47,3 +47,27 @@ def check_body_counts(rows, *, membership=False):
             if not 0 <= paired <= min(checked, aligned):
                 raise ValueError(f"Inconsistent {family} pairing count at tick {row.get('tick')}")
             aligned -= paired
+
+
+def serial_rechecks(rows):
+    """Count surviving owners rechecked on steps with no binding ranges at all."""
+    keys = ("native_left", "native_right", "native_middle")
+    if not any(key in row for row in rows for key in keys):
+        return None  # Older recordings do not distinguish serial walks.
+    steps = bodies = peak = 0
+    tick = None
+    for row in rows:
+        spans = (row.get("native_left"), row.get("native_right"))
+        if "native_middle" in row:
+            spans += (row["native_middle"],)
+        if spans != ("-", "-"):
+            if not all(span and span != "-" for span in spans):
+                raise ValueError(f"Incomplete binding ranges at tick {row.get('tick')}")
+            continue
+        count = int(row["native_rechecked_bodies"])
+        if count:
+            steps += 1
+            bodies += count
+            if count > peak:
+                peak, tick = count, int(row["tick"])
+    return dict(steps=steps, bodies=bodies, peakBodies=peak, peakTick=tick)

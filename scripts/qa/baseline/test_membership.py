@@ -10,6 +10,27 @@ NEXT = dict(FIRST, member_seed="False", layout_change="None", native_projection_
 
 
 class MembershipTests(unittest.TestCase):
+    def test_rechecks_without_binding_ranges_survive_the_membership_summary(self):
+        # A structure can become eligible without a native creation event.
+        seed = dict(FIRST, tick=51, native_left="-", native_right="-")
+        added = dict(seed, tick=52, member_seed="False", member_added=1, missed_added=1, member_count=9,
+                     layout_change="Membership", native_rechecked_bodies=7)
+        checked = dict(added, tick=53, member_added=0, missed_added=0, native_rechecked_bodies=9,
+                       native_left="0,1,worker", native_right="1,2,caller")
+        serial = dict(checked, tick=54, native_left="-", native_right="-", native_rechecked_bodies=3)
+        stats = membership([seed, added, checked, serial])
+        self.assertEqual(stats["serialRechecks"], dict(steps=2, bodies=10, peakBodies=7, peakTick=52))
+        self.assertEqual(membership([seed, dict(checked, member_count=8)])["serialRechecks"],
+                         dict(steps=0, bodies=0, peakBodies=0, peakTick=None))
+        inline = dict(checked, native_left="0,0,caller", native_right="0,0,caller", native_middle="0,0,caller")
+        tie = dict(serial, native_rechecked_bodies=7)
+        self.assertEqual(membership([seed, added, inline, tie])["serialRechecks"],
+                         dict(steps=2, bodies=14, peakBodies=7, peakTick=52))
+        self.assertNotIn("serialRechecks", membership([FIRST, NEXT]))
+        for invalid in (NEXT, dict(added, native_right="0,1,worker"), dict(added, native_middle="0,1,worker")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "binding ranges"):
+                membership([seed, invalid])
+
     def test_only_admitted_bodies_contribute_to_projection_totals(self):
         seed = dict(FIRST, native_admitted_bodies=8, native_bodies_reused=0, native_bodies_built=8)
         walk = dict(NEXT, native_admitted_bodies=8, native_bodies_reused=7, native_bodies_built=1)

@@ -12,7 +12,7 @@ from native_read_costs import read_costs as read_costs, validate_reads
 from recording import require
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
-from body_counts import check_body_counts, projection_kind
+from body_counts import check_body_counts, projection_kind, serial_rechecks
 from exposure_counts import EXPOSURE_EVENT, exposure_counts
 
 
@@ -129,6 +129,8 @@ def membership(plans):
     require(before is not None, "No membership readings")
     if grouped:
         stats["families"] = dict(families)
+    if (serial := serial_rechecks(plans)) is not None:
+        stats["serialRechecks"] = serial
     return dict(stats, closing=before, withoutLifetimeEvents=quiet_refreshes(plans))
 
 

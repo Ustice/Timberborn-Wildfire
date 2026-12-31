@@ -288,17 +288,24 @@ when at least two were in a read. For example, during live checks from 1 to 5 ms
 reads from 0 to 4 and 3 to 7 overlap 4 ms of live checks and share 1 ms.
 The reader clips the ranges and splits each tail before computing medians.
 
-- `bindingTailRead` counts wall time inside either read. Overlap counts once.
+- `bindingTailRead` counts wall time inside any range. Overlap counts once.
   `bindingTailInline` is the part spent reading on the calling thread.
 - `bindingTailGap` counts gaps before or between reads within the tail.
-- `bindingTailReturn` covers the rest after the last read. If both reads
+- `bindingTailReturn` covers the rest after the last read. If all reads
   finished before live checks ended, this covers the entire tail.
 
 A task can be descheduled inside a read. These intervals cannot establish
 CPU usage, the reason for a delay or the cost of running serially.
-`bindingWorker` remains the longer of the two range durations, including
+`bindingWorker` remains the longest range duration, including
 simple buildings and plants. Older logs can have just this timer or omit
 the range stamps. Never add it to live time or the tail.
+
+Check `membership.serialRechecks` when a single rebuild stalls. It counts
+steps and surviving bodies rechecked with no binding ranges. `peakTick`
+identifies the first fire step with the most such bodies (`peakBodies`).
+This includes small settlements where serial work is expected. A range
+that ran on the caller still counts as a range. Older logs without range
+stamps omit this summary.
 
 The membership report counts `rebuildTreePairs` across intervals after
 the opening sample. A pair means the lifecycle reader could use a standing

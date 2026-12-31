@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
-from body_counts import check_body_counts
+from body_counts import check_body_counts, serial_rechecks
 from player_receipt import check_archive, check_package, digest
 
 SOURCE = "0f8744f0b6de9559a7e5df422975e11f1c6044f4a1d1fdb198e020809dcdc86d"
@@ -144,6 +144,17 @@ def summarize_prefixes(owners):
     return len(counts), sum(counts), max(counts, default=0)
 
 
+def summarize_rechecks(owners):
+    if "native_rechecked_bodies" not in owners[0]:
+        return
+    counts = [int(row["native_rechecked_bodies"]) for row in owners]
+    print("Direct rechecks on", sum(n > 0 for n in counts), "rebuilds,", sum(counts), "bodies")
+    serial = serial_rechecks(owners)
+    if serial and serial["steps"]:
+        print(f"Without binding ranges on {serial['steps']} rebuilds, {serial['bodies']} bodies, "
+              f"peak {serial['peakBodies']} at fire tick {serial['peakTick']}")
+
+
 def summarize_updates(owners):
     # A failed comparison stops native dispatch. Count only completed plans,
     # including local changes on a step that also refreshed its environment.
@@ -265,9 +276,7 @@ def profile(observed, start, end):
         if "native_checked_prefix" in owners[0]:
             steps, total, peak = summarize_prefixes(owners)
             print("Partial reads retained on", steps, "rebuilds,", total, "bodies, peak", peak)
-            if "native_rechecked_bodies" in owners[0]:
-                counts = [int(row["native_rechecked_bodies"]) for row in owners]
-                print("Direct rechecks on", sum(n > 0 for n in counts), "rebuilds,", sum(counts), "bodies")
+            summarize_rechecks(owners)
         geometry = summarize_geometry(owners)
         if geometry is not None:
             print(f"Reused soil coordinates on {geometry[0]}/{len(owners)} steps and water on {geometry[1]}/{len(owners)}")
