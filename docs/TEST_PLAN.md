@@ -328,8 +328,14 @@ Retargeting after a foam shot requires the water and a spent nozzle.
 A returning Warden can have an empty tank after spraying or a full tank
 if the other Warden put out the fire first.
 
+Check a fertilizer pickup, a cancelled delivery and a return after the
+warehouse closes. A farmer fetching ash needs an empty satchel. A farmer
+approaching a plot, waiting to apply ash or returning a dose needs one unit
+of fertile ash. Delivery and recovery cannot claim it at the same time.
+After application, a rejected dose can remain in the satchel.
+
 For stock checks, include a full Gatherer Flag with both grades of ash,
-a Misting Tower, a fertilizer satchel, a Fire Bell with returned water
+a Misting Tower, a Fire Bell with returned water
 and a Warden Station with foam. Both ash grades share one limit. The
 station has separate water and foam limits. Its reserve setting only
 controls ordering.

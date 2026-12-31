@@ -42,12 +42,40 @@ internal sealed class SavedComponents
         int water = Stock(state, "Inventory:Wildfire.WardenEquipment", Water).Total;
         if (ash.Total > FertileAshOutput.Capacity || water > 1 ||
             station.First > WardenStation.WaterCapacity || station.Second > WardenStation.FoamCapacity ||
-            Stock(state, "Inventory:" + FertilizerSatchel.InventoryName, Fertile).Total > 1 ||
             Stock(state, "Inventory:Wildfire.BucketReturns", Water).Total > FireBellStation.BrigadeLimit ||
             Stock(state, "Inventory:Wildfire.MistWater", Water).Total > MistTower.Capacity)
             throw new InvalidDataException();
         StoredAsh = checked(StoredAsh + ash.Total);
         return water;
+    }
+
+    public static void CheckSatchel(JsonElement state)
+    {
+        int doses = Stock(state, "Inventory:" + FertilizerSatchel.InventoryName, Fertile).Total;
+        if (doses > 1) throw new InvalidDataException();
+
+        // The packaged checker cannot reference the internal FertilizerJobPhase.
+        // SavedFertilizerTests exercise these save values against the native enum.
+        const int idle = 0, fetching = 1, approaching = 2, ready = 3, ending = 4;
+        int phase = idle;
+        if (state.TryGetProperty("Wildfire.FertilizerJob", out var job))
+        {
+            phase = job.GetProperty("Phase").GetInt32();
+            float hours = job.TryGetProperty("Hours", out var elapsed) ? elapsed.GetSingle() : 0;
+            if (phase is < idle or > ending || !float.IsFinite(hours) || hours is < 0 or > 4)
+                throw new InvalidDataException();
+
+            // A cancelled or legacy target still has cargo. At Ending, the
+            // application may have spent the dose or left it with the worker.
+            if (phase == fetching && doses != 0) throw new InvalidDataException();
+            if (phase is (approaching or ready) && doses != 1) throw new InvalidDataException();
+        }
+
+        if (!state.TryGetProperty("Wildfire.FertilizerRecovery", out var recovery)) return;
+        float duration = recovery.GetProperty("Hours").GetSingle();
+        if (!float.IsFinite(duration) || duration < 0) throw new InvalidDataException();
+        if (recovery.GetProperty("Active").GetBoolean() && (phase != idle || doses != 1))
+            throw new InvalidDataException();
     }
 
     public void ReadWarden(JsonElement state, int water)

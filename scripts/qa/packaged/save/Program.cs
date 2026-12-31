@@ -86,6 +86,8 @@ for (int i = 0; i < args.Length; i++)
             components.ReadControls(state);
             stage = "check supply limits";
             int bucket = components.ReadStock(state);
+            stage = "check fertilizer delivery and recovery";
+            SavedComponents.CheckSatchel(state);
             stage = "check ash cargo";
             components.ReadHarvest(state);
             stage = "restore Warden progress";
