@@ -100,6 +100,31 @@ public sealed class SettledResidentSampleTests
     }
 
     [Fact]
+    public void QuietReadingsStillCountAndIsolatedTracesStillSetPeaks()
+    {
+        var samples = new Dictionary<int, TimberbornGpuVisualFieldSample>
+        {
+            [0] = new(0, 1, 0, 0, 0, 0),
+            [1] = new(1, 1, .01f, 0, 0, 0),
+            [2] = new(2, 1, 0, .02f, 0, 0),
+            [3] = new(3, 1, 0, 0, .03f, 0),
+            [4] = new(4, 1, 0, 0, 0, 0, Steam: .04f),
+            [5] = new(5, 1, 0, 0, 0, 0, SmokeContamination: .05f),
+            [6] = new(6, 1, 0, 0, 0, 0, AshContamination: .06f),
+            [7] = new(7, 1, 0, 0, 0, 0),
+        };
+        var result = TimberbornBeaverFieldExposureTelemetry.Classify(
+            new("resident", 1, 1, 0), [0, 1, 2, 3, 4, 5, 6, 7, 8], samples);
+
+        Assert.Equal(9, result.CandidateCellCount);
+        Assert.Equal(8, result.SampledCellCount);
+        Assert.False(result.HasExposure);
+        Assert.Equal((.01f, .02f, .03f, .04f, .05f, .06f),
+            (result.MaxFire, result.MaxSmoke, result.MaxAsh, result.MaxSteam,
+                result.MaxSmokeContamination, result.MaxAshContamination));
+    }
+
+    [Fact]
     public void NeighborhoodClassifiesCoincidentHazardsBeforeTakingPeaks()
     {
         var resident = new TimberbornBeaverPositionSample("resident", 1, 0, 0);

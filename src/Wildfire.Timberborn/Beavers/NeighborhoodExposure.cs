@@ -25,6 +25,10 @@ internal struct NeighborhoodExposure
     internal void Include(in VisualFieldReading sample)
     {
         _sampled++;
+        // Count empty cells for coverage. Even a trace below a hazard threshold can raise a peak.
+        if (sample.Fire == 0 && sample.Smoke == 0 && sample.Steam == 0 &&
+            sample.SmokeContamination == 0 && sample.Ash == 0 && sample.AshContamination == 0) return;
+
         var air = new ResidentAir(sample.Smoke, sample.Steam, sample.SmokeContamination);
         if (air.Smoky)
         {
