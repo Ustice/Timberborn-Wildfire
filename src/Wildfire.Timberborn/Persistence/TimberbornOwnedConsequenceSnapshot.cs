@@ -219,12 +219,12 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    // Membership changes preserve credit identities but can shift every row.
-    // Resolve only the owners that still have a fractional balance.
-    internal OwnedConsequenceOwner CreditOwner(OwnedStorageCredit credit)
+    // Credits and replayed visuals keep their owner ID across membership
+    // changes, even when other arrivals and retirements move the rows.
+    internal OwnedConsequenceOwner RequireOwner(Guid id)
     {
-        int index = _owners.AsSpan().BinarySearch(new HistoryKey(credit.EntityId));
-        if (index < 0) throw new InvalidOperationException("Storage credit lost its original owner.");
+        int index = _owners.AsSpan().BinarySearch(new HistoryKey(id));
+        if (index < 0) throw new InvalidOperationException("History refers to a missing owner.");
         return _owners[index];
     }
 

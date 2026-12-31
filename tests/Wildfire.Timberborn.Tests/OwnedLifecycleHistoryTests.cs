@@ -159,9 +159,47 @@ public sealed class OwnedLifecycleHistoryTests
             ? OwnedCharredPresentation.BurnedLeftover : OwnedCharredPresentation.BurnedBody, row.DesiredPresentation));
     }
 
+    [Fact]
+    public void PresentationChecksEveryRetainedOwnerBeforeAnyReplay()
+    {
+        var f = new F();
+        var tree = f.Registrations[0].EntityId;
+        f.Consumer.Consume(1, [f.Delta(tree, 15)]);
+        var history = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+        var replay = new Replay(OwnedPresentationResult.AlreadySatisfied);
+        var warehouse = f.Registrations[2].EntityId;
+
+        f.Native.Live.Remove(warehouse);
+        Assert.Throws<InvalidOperationException>(() => f.Consumer.RehydratePresentation(replay));
+        Assert.Empty(replay.Calls);
+
+        f.Native.Live.Add(warehouse);
+        Assert.Single(f.Consumer.RehydratePresentation(replay));
+        Assert.Equal(tree, Assert.Single(replay.Calls));
+        Assert.Equivalent(history.Natural, f.Consumer.CaptureHistory().Natural, strict: true);
+    }
+
+    [Fact]
+    public void PresentationRejectsMissingDamageEvenWithAPreviouslyVerifiedPlan()
+    {
+        var f = new F();
+        f.Consumer.Consume(1, [f.Delta(f.Registrations[0].EntityId, 15)]);
+        var history = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
+        var replay = new Replay(OwnedPresentationResult.Applied);
+        Assert.True(f.Damage.RemoveTarget(history.Owners[0].TargetKey));
+        Assert.Throws<InvalidOperationException>(() => f.Consumer.RehydratePresentation(replay));
+        Assert.Empty(replay.Calls);
+    }
+
     private sealed class Replay(OwnedPresentationResult receipt) : ITimberbornOwnedPresentationApi
     {
-        public OwnedPresentationResult Rehydrate(Guid id, NativeBurnTargetFamily family, OwnedCharredPresentation desired) => receipt;
+        internal List<Guid> Calls { get; } = [];
+
+        public OwnedPresentationResult Rehydrate(Guid id, NativeBurnTargetFamily family, OwnedCharredPresentation desired)
+        {
+            Calls.Add(id);
+            return receipt;
+        }
     }
 
     [Theory]

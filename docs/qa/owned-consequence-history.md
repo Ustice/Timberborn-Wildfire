@@ -42,15 +42,15 @@ registration, reentrant saves and world resets between snapshot parts, and relea
 poisoning read failures. Actual mutation exceptions retain the existing unsafe-save rule.
 Legacy original payload retention stays unchanged until capture and encoding both succeed.
 
-`RehydratePresentation` exposes only `ITimberbornOwnedPresentationApi`. The native implementation uses
-exact Guid lookup and material/tint work; it never invokes Cut, BurnWhole, RemoveYield, Consume, Die, or
-Delete. Tree leftover presentation requires the actual already-loaded native leftover model, otherwise
-it returns Unavailable. Applied renderer caches start empty on restore and are marked only after a
-successful presentation receipt. A completed replay can retain the planning history if the desired
-presentation stayed unchanged for every replayed owner. Failed callbacks and changes to legacy
-leftover visuals invalidate that history. Saves still read the live sinks and check presence.
-`TimberbornTextureTreeBurnConsequenceApi.CreateOwned` skips the legacy
-constructor scan which chars all native leftovers; future owned activation must select this factory.
+`RehydratePresentation` checks live presence, registrations and storage credit before the first
+renderer callback. It can reuse verified history and look up each requested visual by Guid.
+`ITimberbornOwnedPresentationApi` only restores material and tint. A tree leftover needs its
+already-loaded native model or the result is `Unavailable`. Only successful receipts populate the
+renderer cache. The owned tree factory skips the legacy scan that chars every native leftover.
+
+Replay retains the plan when every callback completes and the desired presentations stay unchanged.
+An exception or a changed legacy visual invalidates it. Saves still capture the live sinks and check
+presence independently.
 
 ## Evidence and boundaries
 

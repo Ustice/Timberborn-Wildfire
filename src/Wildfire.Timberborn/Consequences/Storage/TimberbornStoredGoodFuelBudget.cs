@@ -19,7 +19,7 @@ internal sealed class TimberbornStoredGoodFuelBudget
         for (int i = 0; i < credits.Count; i++)
         {
             var credit = credits[i];
-            var key = (history.CreditOwner(credit).TargetKey.StableId, credit.ResourceId);
+            var key = (history.RequireOwner(credit.EntityId).TargetKey.StableId, credit.ResourceId);
             if (!_partialFuel.TryGetValue(key, out int amount) || amount != credit.FractionalBudget ||
                 catalog.Lookup(credit.ResourceId).FuelValue != credit.FuelValue) return false;
         }
@@ -50,7 +50,7 @@ internal sealed class TimberbornStoredGoodFuelBudget
                 throw new ArgumentException("Saved fractional credit has an incompatible resource definition.");
         }
         foreach (var credit in history.StorageCredits)
-            _partialFuel.Add((history.CreditOwner(credit).TargetKey.StableId, credit.ResourceId), credit.FractionalBudget);
+            _partialFuel.Add((history.RequireOwner(credit.EntityId).TargetKey.StableId, credit.ResourceId), credit.FractionalBudget);
     }
 
     internal TimberbornStoredGoodFuelSelection Select(string stableId, IEnumerable<TimberbornStoredGoodFuelStack> stacks, int burnBudget)
