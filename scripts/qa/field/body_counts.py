@@ -13,7 +13,26 @@ def projection_kind(row):
     return "refresh" if refreshed else "match"
 
 
+def confirmed_bindings(rows):
+    """Only reused bodies in a guarded rebuild can confirm a binding after planning."""
+    recorded = any("native_confirmed_bodies" in row for row in rows)
+    total = 0
+    for row in rows:
+        mixed = row.get("native_mixed_plan") == "True"
+        reused = int(row.get("native_bodies_reused", -1)) if mixed else 0
+        if mixed and (reused <= 0 or row.get("native_pure_plan") != "True"
+                      or row.get("native_projection_reused") != "False"):
+            raise ValueError(f"Invalid mixed capture at tick {row.get('tick')}")
+        if recorded:
+            count = int(row.get("native_confirmed_bodies", -1))
+            if not 0 <= count <= reused:
+                raise ValueError(f"Invalid number of confirmed mixed bindings at tick {row.get('tick')}")
+            total += count
+    return total if recorded else None
+
+
 def check_body_counts(rows, *, membership=False):
+    confirmed_bindings(rows)
     refreshes = any("native_refreshed_bodies" in row for row in rows)
     # Early tree traces had checks without pair counts. Crop checks and
     # pairs arrived together, after tree pairing was already recorded.

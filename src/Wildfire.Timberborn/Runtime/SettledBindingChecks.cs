@@ -177,12 +177,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 continue;
             }
             if (check.Facts.Plant is not { } plant) continue;
-            managed[index] = ManagedBindingMatches(check, plant.Components, registered) &&
-                plant.MatchesManaged(check);
+            managed[index] = ManagedPlantMatches(check, plant, registered);
             inspected++;
         }
         return inspected;
     }
+
+    private bool ManagedPlantMatches(BodyCheck check, PlantBindings plant, bool registered) =>
+        ManagedBindingMatches(check, plant.Components, registered) && plant.MatchesManaged(check);
+
+    // After planning, repeat both halves on the game thread. Always look up
+    // the registry entry again and read the current stock and leftover model.
+    private bool MatchesReadmittedStump(BodyCheck check) =>
+        check.Facts.Plant is { } plant && ManagedPlantMatches(check, plant, registered: false) &&
+        LiveBlockMatches(check) && plant.MatchesLiveRemnant(check.Facts);
 
     // Workers read managed dictionaries, cache references, component lists,
     // named yields and stock. They cannot use Unity truthiness, component lookup

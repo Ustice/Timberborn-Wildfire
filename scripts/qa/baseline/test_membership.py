@@ -31,6 +31,19 @@ class MembershipTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "binding ranges"):
                 membership([seed, invalid])
 
+    def test_only_reused_bodies_can_be_confirmed_on_a_mixed_rebuild(self):
+        seed = dict(FIRST, native_admitted_bodies=8, native_bodies_reused=0, native_bodies_built=8,
+                    native_confirmed_bodies=0, native_mixed_plan="False", native_pure_plan="False")
+        mixed = dict(NEXT, native_admitted_bodies=8, native_bodies_reused=6, native_bodies_built=2,
+                     native_projection_reused="False", native_mixed_plan="True", native_pure_plan="True",
+                     native_confirmed_bodies=6)
+        membership([seed, mixed])
+        for invalid in (dict(mixed, native_confirmed_bodies=7), dict(mixed, native_mixed_plan="False"),
+                        dict(mixed, native_projection_reused="True"), dict(mixed, native_pure_plan="False"),
+                        {k: v for k, v in mixed.items() if k != "native_confirmed_bodies"}):
+            with self.subTest(row=invalid), self.assertRaises(ValueError):
+                membership([seed, invalid])
+
     def test_only_admitted_bodies_contribute_to_projection_totals(self):
         seed = dict(FIRST, native_admitted_bodies=8, native_bodies_reused=0, native_bodies_built=8)
         walk = dict(NEXT, native_admitted_bodies=8, native_bodies_reused=7, native_bodies_built=1)

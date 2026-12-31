@@ -66,6 +66,11 @@ For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire loc
 
 The [capture trace](../../../src/Wildfire.Timberborn/Qa/NativeCaptureTrace.cs) counts each material owner once. The [replay check](../field/body_counts.py) requires `native_bodies_reused + native_bodies_built = native_admitted_bodies = member_count` at every step. Older traces without the admitted count remain readable. They counted probes of excluded tree remnants, which inflated all 20 rebuilds in the day 452 replay by 56 each.
 
+On mixed rebuilds, `native_confirmed_bodies` counts ordinary bindings and
+previously admitted stumps confirmed after planning. It cannot exceed the
+number of reused bodies and must be zero outside a mixed rebuild. Through
+.331 this counter included only ordinary bindings.
+
 Each refreshed body must have been built during a retained walk. A rebuilt projection reports zero refreshes even when it built new bodies. On rebuilds, `rebuildTreePairs` and `rebuildCropPairs` count lifecycle readings matched to verified owners after the opening sample. Each family needs its own standing plant checks. The combined count cannot exceed the retained prefix plus directly rechecked bodies on that step. The audit checks even steps that share a frame and excludes those frames from both cost breakdowns.
 
 Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire local-trace` to check the settled field and both immutable views against all five GPU planes. The recorder checks the opening publication and one publication per dispatch through all 144 fire steps, starting from the loaded tick. It reports three kinds of coverage.

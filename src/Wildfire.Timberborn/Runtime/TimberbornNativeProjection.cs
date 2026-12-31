@@ -278,6 +278,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 confirmed++;
                 continue;
             }
+            // Only alignment confirmed by CheckForRebuild proves this old stump
+            // passed admission against the current history. New cuts and misses
+            // still go through the complete serial reader.
+            if (body.MatchedAtCapture && body.Candidate == BindingMatch.HarvestedTree &&
+                walk?.Resolved(current, index) == true && MatchesReadmittedStump(body))
+            {
+                confirmed++;
+                continue;
+            }
             if (!MatchesLiveBody(body)) return false;
         }
         return SameMembers(current);
