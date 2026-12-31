@@ -1,14 +1,8 @@
 # Native API Support Requests
 
-This catalog lists Wildfire calls into Timberborn native APIs that are currently non-public, reflection-only, or type-name-based. It is intended as a Mechanistry-facing support inventory: each entry describes what Wildfire is trying to do, the current unsupported call, and the public support that would remove the brittle dependency.
-
-## Summary
-
-- Highest-risk area: structure burn rollback, because it changes finished buildings back into construction-like states, preserves runtime settings, and interacts with district/build/construction internals.
-- Gameplay consequence area: explosions, detonators, tunnels, and soil contamination need public effect APIs so Wildfire can reuse native consequences without reflection.
-- Wildfire needs supported ways to order workplace jobs and let beavers return unused supplies before taking another job.
-- Visual/read-model area: burned natural-resource visuals need public state/model refresh hooks instead of probing private fields or invoking hidden refresh methods.
-- Beaver behavior area: smoke exposure needs a supported way to temporarily adjust worker speed.
+These are the Timberborn operations where Wildfire still relies on private members,
+reflection or a fallback that loses native state. The most consequential gap is
+repairing a burned building while preserving its identity.
 
 ## Structure Burn Rollback
 
@@ -26,37 +20,21 @@ not use this replacement to transfer fuel ownership.
 | Preserve an interrupted batch | [Manufactory snapshot](../../src/Wildfire.Timberborn/Compatibility/TimberbornRebuildManufactorySnapshot.cs) restores the recipe, fuel, progress and private `_ingredientsConsumed` flag. | Restore the batch without paying for inputs twice. |
 | Preserve inventory policy | [Inventory snapshot](../../src/Wildfire.Timberborn/Compatibility/TimberbornRebuildInventorySnapshot.cs) reads `_ignorableCapacity` and uses the replacement inventory’s `_goodDisallower` to initialize it before restoring stock. | Preserve capacity, allowed goods and input/output policy while keeping the new owner. |
 
-## Explosions, Detonators, And Tunnels
+## Explosions, detonators and tunnels
 
-### Trigger Native Blast Radius Consequences
+| Effect | Current dependency | Requested native support |
+| --- | --- | --- |
+| Blast damage | [Explosive infrastructure](../../src/Wildfire.Timberborn/Consequences/TimberbornExplosiveInfrastructureConsequences.cs) calls `ExplosionOutcomeGatherer.GetAffectedTilesPerRadius` and the non-public `ExplosionService.ProcessAffectedTiles` through reflection. | Apply native blast consequences at a given center and radius. |
+| Disarm a control near fire | [The detonator adapter](../../src/Wildfire.Timberborn/Consequences/TimberbornDetonatorFireSafetyConsequences.cs) resolves `Detonator` by name and reflects the generic block lookup and `Disarm`. | Find and disarm a control at a given coordinate. |
+| Tunnel collapse | [The tunnel adapter](../../src/Wildfire.Timberborn/Consequences/TimberbornTunnelFireConsequences.cs) resolves `Tunnel` by name and reflects the generic block lookup, `BottomLevel` and `Explode`. | Find tunnels at a coordinate, read their level and trigger the native explosion. |
 
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornExplosiveInfrastructureConsequences.cs:154`
-- Current call: invokes public `ExplosionOutcomeGatherer.GetAffectedTilesPerRadius(Vector3, float)` by reflection, then invokes non-public `ExplosionService.ProcessAffectedTiles(...)`.
-- Why Wildfire uses it: explosives or explosive goods touched by fire should use native blast effects instead of approximating terrain/building damage independently.
-- Requested support: a public explosion service method that accepts a center/radius and applies the same native affected-tile processing.
+## Soil contamination from tainted ash
 
-### Find And Disarm Detonators
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornDetonatorFireSafetyConsequences.cs:230`
-- Current call: resolves `Timberborn.AutomationBuildings.Detonator` with `Type.GetType(...)`, uses generic block-service lookup via reflection, then invokes `Disarm()` with public-or-non-public binding flags.
-- Why Wildfire uses it: fire near detonator controls should disarm them as a native safety consequence.
-- Requested support: a public detonator/control component contract or service for finding and disarming detonator-like controls at coordinates.
-
-### Find And Explode Tunnels
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornTunnelFireConsequences.cs:269`
-- Current call: resolves `Timberborn.Explosions.Tunnel` with `Type.GetType(...)`, uses generic block-service lookup via reflection, invokes `Explode()`, and reads `BottomLevel`.
-- Why Wildfire uses it: tunnel fire consequences should reuse native tunnel collapse/explosion behavior.
-- Requested support: a public tunnel component contract or service for looking up tunnel objects at coordinates, reading their level metadata, and triggering native explosion/collapse.
-
-## Ash And Contamination
-
-### Update Soil Contamination From Tainted Ash
-
-- Code: `src/Wildfire.Timberborn/Ash/TimberbornAshWorldEffects.cs`
-- Current capability: explicitly unavailable. The removed reflection call to concrete `SoilContaminationService.UpdateContamination` only queued rendering changes; it did not update native soil authority.
-- Intended effect: tainted ash should contribute to native soil contamination while native simulation owns spreading, residual decay and persistence.
-- Requested support: a public local-source input contract with documented native column mapping, job snapshot ownership, source removal, load ordering and object notification behavior. A direct cache setter is insufficient. See [native authority proof and limits](../qa/tainted-ash-soil-authority.md).
+The [ash adapter](../../src/Wildfire.Timberborn/Ash/TimberbornAshWorldEffects.cs)
+cannot add contamination to native soil. `SoilContaminationService.UpdateContamination`
+only queues rendering changes. A supported local source needs a native column mapping,
+a defined lifetime across job snapshots and save loads, and notifications for affected
+objects. Timberborn should own spread and decay. See the [soil authority checks](../qa/tainted-ash-soil-authority.md).
 
 ## Work and emergency duty
 
@@ -72,47 +50,22 @@ Wildfire reads the private `BehaviorManager._rootBehaviors` list through [Timber
 
 A supported way to register a behavior just before the worker root would let these trips finish independently of employment. The same ordering should apply when loading a saved trip.
 
-## Natural-Resource Burn Visuals
+## Natural resources
 
-### Detect Leftover/Stump State
+[Plant admission](../../src/Wildfire.Timberborn/Runtime/TimberbornEntityComponentCells.cs)
+reads the active state of `Cuttable._leftoverModel` to distinguish a standing tree
+from its stump. A public lifecycle property would let the adapter make that
+distinction independently of the rendered model.
 
-- Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:300`
-- Current call: reads `Cuttable._leftoverModel` to detect whether a natural resource is in leftover/stump state.
-- Why Wildfire uses it: burned texture application should avoid treating leftover models as active burnable fuel visuals.
-- Requested support: a public `Cuttable`/natural-resource property that reports leftover, stump, cut, or regrowth visual state.
+The [crop](../../src/Wildfire.Timberborn/Visuals/TimberbornTextureCropBurnConsequenceApi.cs)
+and [tree](../../src/Wildfire.Timberborn/Visuals/TimberbornTextureTreeBurnConsequenceApi.cs)
+adapters use reflection for `DisableGoodStack` and `ShowCurrentModel`. Crops also
+use `RemoveYield`. Public methods for removing yield, disabling depleted stacks
+and refreshing a plant's model would let these operations follow the native lifecycle.
+Timberborn already owns drought timers.
 
-### Drive Native Natural-Resource Lifecycle And Model Refresh
+## World changes
 
-- Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:216`
-- Current call: invokes `GoodStack.DisableGoodStack()` with public-or-non-public binding flags after taking stack inventory.
-- Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:320`
-- Current call: finds `Timberborn.NaturalResourcesModelSystem.NaturalResourceModel` by full type name and invokes `ShowCurrentModel()` with public-or-non-public binding flags.
-- Code: `src/Wildfire.Timberborn/Visuals/TimberbornRuntimeBurnedTextures.cs:849`
-- Current call: invokes `GatherableYieldGrower.RemoveYield()` with public-or-non-public binding flags.
-- Why Wildfire uses it: when fire kills, scorches, or leaves behind crops/trees, native visual models must refresh so the player sees the right state.
-- Requested support: public lifecycle and refresh methods for disabling stacks, removing yield, and showing the current natural-resource/crop model after external lifecycle changes.
-
-The former private `WateredNaturalResource.StartDryingOut()` calls were removed. Native soil moisture owns drought timers; fire damage must not create an independent drought death countdown.
-
-## Beaver Smoke Exposure
-
-### Temporarily Adjust Worker Speed
-
-- Code: `src/Wildfire.Timberborn/Beavers/TimberbornBeaverFieldBehavior.cs:365`
-- Current call: gets `Worker.WorkingSpeedMultiplier` with public-or-non-public binding flags and writes it during smoke/choking effects.
-- Why Wildfire uses it: beavers exposed to smoke should cough/choke and work more slowly while the exposure persists, then restore their prior speed.
-- Requested support: a public modifier stack for worker speed/status effects, or a documented property/method for temporary speed multipliers with restoration semantics.
-
-## Public Reflection Worth Replacing
-
-These calls are not strictly non-public, but they are still brittle because they depend on type-name strings or reflection to access public generic APIs.
-
-- `src/Wildfire.Timberborn/Consequences/TimberbornDetonatorFireSafetyConsequences.cs:298`: generic `IBlockService.GetObjectsWithComponentAt<T>` invocation where `T` is a type resolved by name.
-- `src/Wildfire.Timberborn/Consequences/TimberbornTunnelFireConsequences.cs:337`: same pattern for tunnel lookup.
-- `src/Wildfire.Timberborn/Consequences/TimberbornTunnelFireConsequences.cs:371`: public `BottomLevel` read by reflection because the tunnel type is not referenced directly.
-
-## Mechanistry Contact Framing
-
-Wildfire is trying to stay adapter-only: the fire simulation remains host-agnostic, while Timberborn-specific consequences reuse Timberborn-native lifecycle, construction, district, work, explosion, contamination, and visual systems. The current non-public calls are not attempts to bypass gameplay rules; they are places where public modding APIs do not yet expose the native operation that best matches the player-facing consequence.
-
-Useful umbrella ask: "Can Mechanistry expose supported modding APIs for external world consequences: damage or rollback a finished building into repair/construction state, apply native explosion/tunnel/detonator consequences, mutate soil contamination, schedule custom workplace behaviors with priority, refresh natural-resource visuals, and apply temporary worker-speed/status modifiers?"
+A feed of changed cells and entities for block placement, terrain, water, moisture,
+contamination and plant lifecycle would let Wildfire limit repeated checks. It needs
+a complete initial reading and a way to detect missed changes so it can safely rescan.

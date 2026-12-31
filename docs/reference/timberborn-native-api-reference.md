@@ -1394,15 +1394,8 @@ This table is a compact footprint map. `Publicish` means the type is not public 
 | `Timberborn.ZiplineSystem` | 15 | 1 | 0 | 3 | 5 |
 | `Timberborn.ZiplineSystemUI` | 0 | 10 | 0 | 0 | 5 |
 
-## Known Gaps And Support Requests
+## Current support requests
 
-See `docs/reference/native-api-support-requests.md` for the focused Mechanistry-facing list of unsupported calls Wildfire currently needs. The highest-risk gap remains native building lifecycle rollback: finished structure to unfinished/repairable state with construction progress, district state, recoverable goods, inventory policy, and workshop runtime settings preserved.
-
-Other gaps worth tracking:
-
-- Public native explosion/tunnel/detonator consequence APIs.
-- Public soil contamination mutation with documented coordinate/index semantics.
-- Public natural-resource lifecycle/model refresh APIs for drying, yield removal, good-stack disabling, and current-model refresh.
-- Public workplace behavior ordering or priority registration.
-- Public worker status/speed modifier stack for temporary smoke/choking effects.
-- Public changed-cell/diff feeds for block placement, terrain, water, moisture, contamination, and natural-resource lifecycle.
+See [native API support requests](native-api-support-requests.md) for outstanding gaps.
+[Smoke reactions](../qa/smoke-native-delivery.md) already use native status toggles
+and a reversible `WorkingSpeed` bonus. The worker reads the combined multiplier on its next tick.
