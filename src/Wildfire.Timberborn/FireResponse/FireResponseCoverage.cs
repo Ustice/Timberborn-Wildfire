@@ -206,7 +206,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     }
 
     internal static bool Contains(Vector3 access, Vector3Int surface, int radius) =>
-        (new Vector3(surface.x + .5f, surface.z, surface.y + .5f) - access).sqrMagnitude <= radius * radius;
+        new ResponseArea(access, radius).Contains(new Vector3(surface.x + .5f, surface.z, surface.y + .5f));
 
     internal static IEnumerable<Vector2Int> Columns(Vector3 access, Vector3Int size, int radius)
     {

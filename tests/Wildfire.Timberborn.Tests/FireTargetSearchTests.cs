@@ -6,6 +6,17 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class FireTargetSearchTests
 {
     [Fact]
+    public void OnlyFiniteFiresAtOrInsideTheStationBoundaryReachTheDutyCheck()
+    {
+        var station = new Vector3(2.5f, 3, 4.5f);
+        var edge = station + new Vector3(0, 12, 16);
+        var search = new FireTargetSearch { Eligible = fire => { Assert.Equal(edge, fire); return true; } };
+        var result = search.Survey([(1, edge), (2, edge + Vector3.up), (3, new Vector3(float.NaN, 3, 4.5f)),
+            (4, new Vector3(2.5f, float.PositiveInfinity, 4.5f))], station, station, 1, 20);
+        Assert.Equal((1, edge), Assert.Single(result));
+    }
+
+    [Fact]
     public void EveryGroupMatchesStableDistanceOrderWithinTheStationSphere()
     {
         var start = new Vector3(1, 3, 6);
