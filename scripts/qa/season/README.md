@@ -1377,7 +1377,11 @@ plant's disappearance for the depletion checkpoint. Follow the original
 plant’s completion event and the same farmer’s hands. In the dry trial the
 farmer gets no wheat and immediately reserves a different live plant for the
 same farm. In the damp control the original harvest pays three wheat and
-the farmer has released the claim at that checkpoint.
+the farmer has released the claim at that checkpoint. Compare both saved
+checkpoints with the fire clock and field history. Flames must reach the
+dry plant between reservation and depletion. A replacement can occupy the
+same tile by the time of the depletion save. Check the original plant’s
+cuts, loose goods, reservation and payout through the last observation.
 
 ### Warehouse water supply
 

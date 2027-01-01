@@ -4,7 +4,8 @@ import re
 import sys
 
 from check import Reading, check_archive, check_player, digest, observed_steps, require
-from cooling import check_elapsed, decode, projection
+from cooling import decode, projection
+from fire_clock import check_clock, check_elapsed
 from midgame import SOURCE
 from rebuild import world
 
@@ -142,7 +143,51 @@ def check_receipts(mode, log):
     return payments
 
 
-def audit_grain(folder, log, observed, end, dry):
+def check_wheat_steps(log, claim, empty, end, dry):
+    """Track the original yielder even when a new plant occupies the same cell."""
+    rows = [line for line in log.splitlines() if line.startswith("HARVEST step=")]
+    # Early observers reported only the offer. The native save proves removal.
+    require(rows, "Missing wheat observations")
+    legacy = " yield=" in rows[0]
+
+    def reading(reserved, offered, cuts):
+        offer = f"yield={offered}" if legacy else f"offered={offered} empty={not reserved}"
+        return (f"owes={reserved} cuts={cuts} {offer} loose=0 reserved={reserved} "
+                f"completions={cuts} paid={3 * cuts}")
+
+    pending = {reading(True, 3, 0)}
+    if dry:
+        pending.add(reading(True, 0, 0))  # Disabled before removal, still reserved.
+    depleted = {reading(False, 0, 0 if dry else 1)}
+    steps = []
+    for line in rows:
+        match = re.fullmatch(r"HARVEST step=(\d+) plant=wheat (.*)", line)
+        require(match, "Invalid wheat observation")
+        step, state = int(match[1]), match[2]
+        require((steps[-1] if steps else claim) < step <= end, "Wheat observations out of order")
+        steps.append(step)
+        valid = pending if step < empty else depleted
+        require(state in valid, f"Wheat disagrees with depletion or payment at step {step}")
+    # The observer runs once per frame, so it can skip intermediate steps.
+    require(steps[0] < empty < end and empty in steps and steps[-1] == end,
+            "Missing wheat observation before, at or after depletion")
+
+
+def check_wheat_fire(fields, claim, empty, origin, dry):
+    require(fields[empty.tick] == projection(empty), "Field history disagrees with wheat depletion")
+    cell = claim.cells[origin]
+    require(not projection(claim) and fields.get(claim.tick) == {} and cell & 15 and cell >> 10 & 3,
+            "Expected a clean field and damp wheat")
+    burning = [t for t, cells in fields.items() if origin in cells and cells[origin][0] >> 13 and cells[origin][0] & 15]
+    print("Wheat reserved", claim.tick, "cell", origin, "flames", burning)
+    # A new plant at the same coordinates cannot prove the original caught fire.
+    if dry:
+        require(any(claim.tick < t < empty.tick for t in burning), "Reserved wheat did not ignite")
+    else:
+        require(not burning, "Damp wheat ignited")
+
+
+def audit_grain(folder, log, observed, opening, end, dry):
     for stage, stock in (("opening", 48), ("room", 42)):
         farm, = [c for c in entities(folder/f"{stage}.timber").values()
                  if c.get("BlockObject", {}).get("Coordinates") == dict(X=60, Y=45, Z=5)
@@ -153,15 +198,14 @@ def audit_grain(folder, log, observed, end, dry):
     (cell, tick), = re.findall(r"^HARVEST wheat cell=(\d+) step=(\d+)$", log, re.M)
     origin = int(cell)
     require(int(tick) == claim.tick and end.tick == claim.tick+48, "Unexpected harvest window")
-    check_wheat_handoff(world(claim.path)[1], world(folder/"empty.timber")[1], origin, dry)
+    empty = Reading(folder/"empty.timber", 128)
+    check_clock(opening, [claim, empty, end], observed)
+    check_wheat_handoff(world(claim.path)[1], world(empty.path)[1], origin, dry)
+    check_wheat_steps(log, claim.tick, empty.tick, end.tick, dry)
     fields = decode((folder/"cooling.bin").read_bytes())
     require(list(fields) == [step for _, step in observed] and fields[end.tick] == projection(end),
             "Field history disagrees with saved state")
-    require(not projection(claim) and claim.cells[origin] & 15 and claim.cells[origin] >> 10 & 3,
-            "Expected a clean field and damp wheat")
-    burning = [t for t, cells in fields.items() if origin in cells and cells[origin][0] >> 13 and cells[origin][0] & 15]
-    print("Wheat reserved", claim.tick, "cell", origin, "flames", burning)
-    require(bool(burning) == dry, "Unexpected ignition")
+    check_wheat_fire(fields, claim, empty, origin, dry)
 
 
 def audit(folder, source):
@@ -178,12 +222,12 @@ def audit(folder, source):
     anchor, tick, duration = (221*768+79, 2874, 48) if farm else (452*768+351, 0, 12)
     require(opening.tick == tick and opening.time == anchor, "Wrong harvest clock")
     observed = observed_steps(folder, log)
-    check_elapsed(opening, end, observed)
     if mode.startswith("grain-"):
         require(digest(source) == SOURCE, "Unexpected farm")
-        audit_grain(folder, log, observed, end, mode == "grain-dry")
+        audit_grain(folder, log, observed, opening, end, mode == "grain-dry")
         print(mode, paid)
         return
+    check_elapsed(opening, end, observed)
     require(end.tick == tick + duration, "Unexpected end of harvest")
     opened = world(opening.path)
     before = components(opened[1])
