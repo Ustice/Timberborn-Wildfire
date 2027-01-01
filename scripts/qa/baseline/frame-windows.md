@@ -135,6 +135,17 @@ For each of the `count` complete windows, find the first interval of at least
 - `sameFrame`, `cpuFirst` and `unityFirst` compare the frame numbers when both did.
 - `medianFramesAfterCpu` measures the separation in frames for `cpuFirst` alone.
 
+To see whether a delay persists, check `elapsed60Hz`. It compares the
+first two and first six intervals starting at the tick frame. Each row
+includes only windows covering that many intervals on both clocks.
+Check `count` before comparing rows. Short windows can drop out at six.
+
+At 60 Hz, `both`, `cpuOnly` and `unityOnly` count totals at least half
+a refresh beyond the expected time (41.67 ms for two, 108.33 ms for six).
+The comparison uses unrounded totals. `medianCpuMs` and `medianUnityMs`
+show elapsed time on the same sample. A CPU delay can persist even when
+Unity reports steady deltas.
+
 A long Unity interval can occur many frames after the first long CPU frame.
 The comparison establishes order within a tick window. It cannot tie both
 intervals to one cause or establish display timing. Use the player package

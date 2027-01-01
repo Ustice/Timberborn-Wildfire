@@ -136,12 +136,30 @@ def first_over_25(windows):
                 medianFramesAfterCpu=median(delays) if delays else None)
 
 
+def elapsed_60hz(windows):
+    """Compare time from the tick frame through the first two and six intervals."""
+    for n in (2, 6):
+        pairs = [(sum(w.cpu_frames[:n]), sum(w.frames[:n])) for w in windows
+                 if len(w.cpu_frames) >= n and len(w.frames) >= n]
+        if not pairs:
+            break
+        threshold = (n + 0.5) * 1000 / 60
+        cpu, unity = zip(*pairs)
+        yield dict(frames=n, count=len(pairs),
+                   medianCpuMs=round(median(cpu), 3), medianUnityMs=round(median(unity), 3),
+                   both=sum(min(c, u) >= threshold for c, u in pairs),
+                   cpuOnly=sum(c >= threshold > u for c, u in pairs),
+                   unityOnly=sum(u >= threshold > c for c, u in pairs))
+
+
 def summary(windows):
     require(windows, "No complete windows")
     callbacks = peak_stats([max(w.callbacks) for w in windows])
     result = dict(count=len(windows), callbacks=callbacks, unity=unity_stats(windows))
     if clocks := first_over_25(windows):
         result["firstOver25"] = clocks
+    if elapsed := list(elapsed_60hz(windows)):
+        result["elapsed60Hz"] = elapsed
     return result
 
 

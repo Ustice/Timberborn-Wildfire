@@ -87,6 +87,28 @@ class FrameWindowsTests(unittest.TestCase):
                               cpuFirst=2, unityFirst=1, medianFramesAfterCpu=2))
         self.assertNotIn("firstOver25", summary([rows[-1]]))
 
+    def test_elapsed_time_distinguishes_a_persistent_delay_from_catch_up(self):
+        steady = (17, 16, 17, 17, 16, 17)
+        late = (29, *steady[1:])
+        recovered = (29, 16, 5, *steady[3:])
+        rows = [Window(i, True, (16,), unity, cpu_frames=cpu)
+                for i, (unity, cpu) in enumerate([(steady, late), (steady, recovered),
+                                                  (late, steady), (late, late)])]
+        short, long = summary(rows)["elapsed60Hz"]
+        self.assertEqual(short, dict(frames=2, count=4, medianCpuMs=45, medianUnityMs=39,
+                                     both=1, cpuOnly=2, unityOnly=1))
+        self.assertEqual(long, dict(frames=6, count=4, medianCpuMs=106, medianUnityMs=106,
+                                    both=1, cpuOnly=1, unityOnly=1))
+
+    def test_elapsed_time_requires_each_prefix_on_both_clocks_and_uses_raw_totals(self):
+        rows = [Window(1, True, (16,), (25, 16.667, 16), cpu_frames=(25, 16.6666)),
+                Window(2, False, (16,), (50,), cpu_frames=(50,))]
+        self.assertEqual(summary(rows)["elapsed60Hz"],
+                         [dict(frames=2, count=1, medianCpuMs=41.667, medianUnityMs=41.667,
+                               both=0, cpuOnly=0, unityOnly=1)])
+        self.assertNotIn("elapsed60Hz", summary(rows[1:]))
+        self.assertNotIn("elapsed60Hz", summary(measure(self.trace, self.frames, 3)))
+
     def test_delayed_cpu_timings_follow_tick_frame_even_when_tick_follows_update(self):
         # CPU frame 20 takes 25 ms. Its timing arrives on frame 22.
         # Unity first reports a long delta for frame 21, on frame 22.
