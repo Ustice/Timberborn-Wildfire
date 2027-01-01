@@ -25,6 +25,23 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual([row["tick"] for row in rows], [0, 80, 288])
         self.assertEqual(rows[-1], dict(tick=288, adults=81, children=20, bots=3))
 
+    def test_single_speed_checks_each_tick_and_requires_its_own_endpoint(self):
+        with self.assertRaises(ValueError):
+            paired_population(self.control, self.mod, end=240)
+        rows = self.rows[:241]
+        for side in (self.control, self.mod):
+            (side / "game.log").write_text("BASELINE population samples=241\n")
+            self.write(side, rows)
+        with self.assertRaises(ValueError):
+            paired_population(self.control, self.mod)
+        report = paired_population(self.control, self.mod, end=240)
+        self.assertEqual([row["tick"] for row in report], [0, 80, 240])
+
+        rows[17] = "17\t81\t19\t3"
+        self.write(self.mod, rows)
+        with self.assertRaisesRegex(ValueError, "population at tick 17"):
+            paired_population(self.control, self.mod, end=240)
+
     def test_matching_endpoints_and_total_do_not_hide_a_different_workforce(self):
         for counts in ("81\t19\t3", "80\t19\t4", "80\t20\t4"):
             rows = self.rows.copy()

@@ -42,15 +42,13 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         ? new FramePresentation(Capacity) : null;
     private int _lastTickFrame;
     private const int Segment = 96;
-    private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
+    private readonly (bool Local, bool Sweep, int End) _trial = ReadTrial();
     // One opening count and one per late tick. The native getters read list counts.
     private readonly (int Adults, int Children, int Bots)[] _population = new (int, int, int)[3 * Segment + 1];
     internal TickPhases Phases { private get; set; }
     private int _requested;
     private (int Sync, int Target) _pacing;
     private (int Width, int Height, float Scale) _display;
-    private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
-    private readonly int _end = TrialLength();
     private int _origin = 452 * 768 + 351;
     private int _frames, _count, _ticks;
     private bool _done;
@@ -58,14 +56,22 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     private readonly TickBudget _budget = File.Exists(Path.Combine(GroveDrill.Directory, "tick-budget"))
         ? new TickBudget() : null;
 
-    private static int TrialLength()
+    private static (bool Local, bool Sweep, int End) ReadTrial()
     {
-        var directory = GroveDrill.Directory;
-        if (File.Exists(Path.Combine(directory, "startup"))) return 30;
+        string directory = GroveDrill.Directory;
+        if (File.Exists(Path.Combine(directory, "speed-sweep")))
+            return (Local: true, Sweep: true, End: 3 * Segment);
+        if (!File.Exists(Path.Combine(directory, "local-source")))
+        {
+            int ticks = File.Exists(Path.Combine(directory, "startup")) ? 30 : 1185;
+            return (Local: false, Sweep: false, End: ticks);
+        }
+
         string audit = Path.Combine(directory, "local-verify");
-        if (!File.Exists(audit)) return File.Exists(Path.Combine(directory, "local-source")) ? 240 : 1185;
-        string ticks = File.ReadAllText(audit);
-        return ticks == "trial" ? 30 : int.Parse(ticks, System.Globalization.CultureInfo.InvariantCulture);
+        if (!File.Exists(audit)) return (Local: true, Sweep: false, End: 240);
+        string requested = File.ReadAllText(audit);
+        int end = requested == "trial" ? 30 : int.Parse(requested, System.Globalization.CultureInfo.InvariantCulture);
+        return (Local: true, Sweep: false, End: end);
     }
 
     private void CountResidents() =>
@@ -76,7 +82,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         _lastTickFrame = Time.frameCount;
         _ticks++;
         Phases?.Late(_ticks);
-        if (_sweep && _ticks < _population.Length) CountResidents();
+        if (_trial.Local && _ticks < _population.Length) CountResidents();
         if (_budget is not null && _count > 0 && !_done) _budget.Measure(_ticks);
     }
 
@@ -93,7 +99,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             var now = Stopwatch.GetTimestamp();
             if (Phases?.TryFinishFrame() == false) throw MultipleTicks(now);
             int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
-            if (_local && _count == 0) _origin = absolute;
+            if (_trial.Local && _count == 0) _origin = absolute;
             int time = absolute - _origin;
             // The live render scale and frame cap can differ from the launch settings.
             var pacing = (QualitySettings.vSyncCount, Application.targetFrameRate);
@@ -107,34 +113,29 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
                 _display = display;
                 Debug.Log(FormattableString.Invariant(
                     $"BASELINE start {_display.Width}x{_display.Height} vsync={_pacing.Sync} renderScale={_display.Scale:R}"));
-                if (_local) Debug.Log($"BASELINE local origin={_origin} speed=1");
-                if (_sweep) CountResidents();
-                _requested = _local ? 1 : 3;
+                if (_trial.Local)
+                {
+                    Debug.Log($"BASELINE local origin={_origin} speed=1");
+                    CountResidents();
+                }
+                _requested = _trial.Local ? 1 : 3;
                 speed.ChangeSpeed(_requested);
                 now = Stopwatch.GetTimestamp();
             }
             else if (_pacing != pacing) throw new InvalidDataException("VSync or frame target changed during recording");
             else if (_display != display) throw new InvalidDataException("Render scale or display changed during recording");
+            else if (_trial.Local && speed.CurrentSpeed != _requested) throw new InvalidDataException("Unexpected active game speed");
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
             _unity[_count] = (_lastTickFrame, (int)Math.Round(Time.unscaledDeltaTime * 1_000_000d));
             _samples[_count++] = (Time.frameCount, now, _ticks, time, hours.AreWorkingHours, GC.CollectionCount(GC.MaxGeneration));
-            if (_sweep)
-            {
-                if (_count > 1 && speed.CurrentSpeed != _requested)
-                    throw new InvalidDataException("Unexpected active game speed");
-                if (_ticks < Segment * _requested) return;
-                if (_requested < 3)
-                {
-                    speed.ChangeSpeed(++_requested);
-                    return;
-                }
-            }
-            else if (_ticks < _end) return;
+            if (_trial.Sweep && _requested < 3 && _ticks >= Segment * _requested)
+                speed.ChangeSpeed(++_requested);
+            if (_ticks < _trial.End) return;
             _done = true;
             speed.ChangeSpeed(0);
             Write();
-            if (_sweep) WritePopulation();
+            if (_trial.Local) WritePopulation();
             _budget?.Write();
             Phases?.Write(_ticks);
             _presentation?.Write();
@@ -168,14 +169,14 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 
     private void WritePopulation()
     {
-        if (_ticks != _population.Length - 1) throw new InvalidDataException("Missed population endpoint");
+        if (_ticks != _trial.End || _ticks >= _population.Length) throw new InvalidDataException("Missed population endpoint");
         using var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "population.tsv"));
         for (int tick = 0; tick <= _ticks; tick++)
         {
             var p = _population[tick];
             file.WriteLine($"{tick}\t{p.Adults}\t{p.Children}\t{p.Bots}");
         }
-        Debug.Log($"BASELINE population samples={_population.Length}");
+        Debug.Log($"BASELINE population samples={_ticks + 1}");
     }
 
     private void Write()

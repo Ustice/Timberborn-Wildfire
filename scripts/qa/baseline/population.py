@@ -1,14 +1,14 @@
-"""Compare native population counts at every tick of the three-speed replay."""
+"""Compare native population counts at every tick of a local replay."""
 import re
 
 
-def read_population(folder):
+def read_population(folder, end=288):
     path = folder / "population.tsv"
     markers = [line for line in (folder / "game.log").read_text().splitlines()
                if line.startswith("BASELINE population")]
     if not markers and not path.exists():
         return None  # Recordings before the population check.
-    if markers != ["BASELINE population samples=289"] or not path.is_file():
+    if markers != [f"BASELINE population samples={end + 1}"] or not path.is_file():
         raise ValueError("Missing or invalid population recording")
     rows = []
     for tick, line in enumerate(path.read_text().splitlines()):
@@ -18,13 +18,13 @@ def read_population(folder):
         if observed != tick:
             raise ValueError(f"Expected population at tick {tick}")
         rows.append((adults, children, bots))
-    if len(rows) != 289:
+    if len(rows) != end + 1:
         raise ValueError("Incomplete population recording")
     return rows
 
 
-def paired_population(control, wildfire):
-    a, b = map(read_population, (control, wildfire))
+def paired_population(control, wildfire, end=288):
+    a, b = read_population(control, end), read_population(wildfire, end)
     if a is None and b is None:
         return None
     if a is None or b is None:

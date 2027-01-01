@@ -99,7 +99,7 @@ if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_
   throw new Error("Recorder did not finish cleanly");
 if (auditTicks && !log.includes(`BASELINE complete ticks=${auditTicks} `))
   throw new Error(`Projection audit did not end at native tick ${auditTicks}`);
-if (sweep && !existsSync(join(path, "population.tsv")))
+if (local && !existsSync(join(path, "population.tsv")))
   throw new Error("Native population recording is missing");
 if (trial === "presentation" && !existsSync(join(path, "presentation.tsv")))
   throw new Error("Unity frame timing recording is missing");

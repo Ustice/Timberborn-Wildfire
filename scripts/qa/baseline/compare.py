@@ -200,9 +200,9 @@ def compare_local(control, wildfire):
     require(start == other_start and all(work[t] == other_work[t] for t in work.keys() & other_work.keys()),
             "Different local clock or work schedule")
 
+    conditions["population"] = paired_population(control, wildfire, end)
     if sweep:
-        return dict(**conditions, population=paired_population(control, wildfire),
-                    control=speed_groups(a), wildfire=speed_groups(b),
+        return dict(**conditions, control=speed_groups(a), wildfire=speed_groups(b),
                     collectionGaps=dict(control=collection_gaps(a), wildfire=collection_gaps(b)),
                     paired=paired_ticks(a, b))
 
