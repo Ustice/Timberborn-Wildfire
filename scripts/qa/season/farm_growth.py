@@ -1,6 +1,6 @@
 """Compare final ownership in two verified 64- or 240-tick replays of the same farm."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 import json
 import re
@@ -93,7 +93,7 @@ def owners(opening, closing, events, ticks, occupied):
     return identities, {standing[k] for k in recruits}, retired
 
 
-def compare(opening, reference, candidate, baseline, events, *, ticks=64):
+def compare(opening, reference, candidate, baseline, events, *, ticks=64, soil=((), ())):
     key, a, _ = reference
     current, b, _ = candidate
     require(key[0] == current[0], "Fire header changed")
@@ -112,10 +112,10 @@ def compare(opening, reference, candidate, baseline, events, *, ticks=64):
     # The resulting materials must agree everywhere. Compare actual target
     # numbers separately, since Timberborn assigns IDs in arrival order.
     only_a, only_b = first - second, second - first
-    filled, targets = add_growth(b, a, only_a, left)
+    filled, targets = add_growth(b, a, only_a, left, soil[0])
     for target in targets:
         require(pairs.pop((target, 0), 0) == 1, "Plant must occupy one cell")
-    for target in check_layers(a, filled, only_b, right):
+    for target in check_layers(a, filled, only_b, right, soil[1]):
         require(pairs.pop((0, target), 0) == 1, "Plant must occupy one cell")
     for i, j in pairs:
         require(i in left and j in right and left[i] == right[j], "Target changed")
@@ -128,17 +128,39 @@ def cell(plant):
     return x + SIDE * (y + SIDE * z)
 
 
-def check_layers(a, b, growth, identities):
-    filled, targets = add_growth(a, b, growth, identities)
+def check_layers(a, b, growth, identities, soil=()):
+    filled, targets = add_growth(a, b, growth, identities, soil)
     require(filled.cells == b.cells and filled.companion == b.companion and filled.slots == b.slots,
             "Material planes changed")
     return targets
 
 
-def add_growth(a, b, growth, identities):
+def soil_history(rows):
+    """Replay only observed changes on the stock cold-fuel schedule."""
+    history = defaultdict(list)
+    for tick, sample in rows:
+        if sample == "none":
+            continue
+        require(sample != "overflow", "Incomplete soil exchange trace")
+        for record in sample.split(","):
+            i, target, before, soil, after = map(int, record.split(":"))
+            require(0 <= i < SIDE * SIDE * 33 and target > 0, "Invalid soil exchange site")
+            require(0 <= before <= 0xFFFF and before & 0x1000 and before & 0xF and not before & 0xE0F0,
+                    "Expected cold fuel for soil exchange")
+            require(i % 48 == (tick - 1) % 48, "Wrong soil exchange group")
+            require(not history[i] or history[i][-1][0] < tick, "Duplicate or reversed soil exchange")
+            water = (before >> 10) & 3
+            require(0 <= soil <= 3 and soil != water and after == water + (1 if soil > water else -1),
+                    "Invalid soil exchange")
+            history[i].append((tick, target, before, after))
+    return history
+
+
+def add_growth(a, b, growth, identities, soil=()):
     """Project material only. Keep both runs' original targets for the ownership check."""
     if not growth:
         return a, []
+    history = soil_history(soil)
     cells, companion, slots = map(bytearray, (a.cells, a.companion, a.slots))
     targets = []
     for plant in growth:
@@ -149,7 +171,11 @@ def add_growth(a, b, growth, identities):
         require(not old & 0x130F and struct.unpack_from("<I", companion, 4 * i) == (1,)
                 and struct.unpack_from("<I", slots, 4 * i) == (0,), "Plant displaced existing material")
         _, material, properties = GROWTH[plant[0]]
-        struct.pack_into("<H", cells, 2 * i, old | material)
+        packed = old | material
+        for _, target, before, after in history[i]:
+            require(target == b.targets[i] and before == packed, "Soil exchange changed owner or prior material")
+            packed = (packed & ~0xC00) | (after << 10)
+        struct.pack_into("<H", cells, 2 * i, packed)
         struct.pack_into("<I", companion, 4 * i, properties)
         struct.pack_into("<I", slots, 4 * i, 1)
     return replace(a, cells=cells, companion=companion, slots=slots), targets
@@ -184,7 +210,10 @@ def closing(folder, ticks):
     rows = tick_samples(log, "wildfire_owned_runtime_profile", 44068, end)
     report = membership(rows)
     require("families" in report, "Missing dispatch membership families")
-    return read(final, ticks), report["families"]
+    # Older recordings have no per-site evidence and must preserve arrival wetness.
+    soil = [(int(r["tick"]), r["soil_exchange"]) for r in rows if "soil_exchange" in r]
+    require(not soil or len(soil) == len(rows), "Partial soil exchange trace")
+    return read(final, ticks), report["families"], soil
 
 
 def replay(base, other, ticks=64):
@@ -193,9 +222,10 @@ def replay(base, other, ticks=64):
 
     require(digest(source(base)) == digest(source(other)), "Different opening saves")
     opening = read(source(base), 0)
-    reference, baseline = closing(base, ticks)
-    candidate, events = closing(other, ticks)
-    left, right, changed = compare(opening, reference, candidate, baseline, events, ticks=ticks)
+    reference, baseline, first = closing(base, ticks)
+    candidate, events, second = closing(other, ticks)
+    left, right, changed = compare(opening, reference, candidate, baseline, events, ticks=ticks,
+                                   soil=(first, second))
     print("Reference only", left, "candidate only", right, "renumbered cells", changed,
           "same closing wind", reference[0][2] == candidate[0][2])
 

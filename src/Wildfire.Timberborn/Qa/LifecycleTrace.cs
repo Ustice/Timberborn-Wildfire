@@ -24,6 +24,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         private int _ready, _rows;
 #endif
 
+#if WILDFIRE_MEMBERSHIP_PROBE && WILDFIRE_VERIFY_PROJECTION
+        internal string? SoilExchange { private get; set; }
+#endif
         internal LifecycleTrace(TimberbornOwnedWorldSession<TSimulator> session) => _session = session;
 
         internal void EndSnapshot()
@@ -93,6 +96,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
 #if WILDFIRE_DAMAGE_WORKER
             profile += FormattableString.Invariant($" worker_ms={_session._damageDuration * ms:F3} overlap_ms={_session._damageOverlap * ms:F3}");
+#endif
+#if WILDFIRE_MEMBERSHIP_PROBE && WILDFIRE_VERIFY_PROJECTION
+            if (SoilExchange is not null) profile += $" soil_exchange={SoilExchange}";
 #endif
             _session.LastLifecycleProfile = profile;
         }

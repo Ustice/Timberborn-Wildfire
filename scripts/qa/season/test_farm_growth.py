@@ -57,6 +57,35 @@ class GrowthTest(TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 check(arrivals, **changes)
 
+    def test_vacant_site_only_gains_water_after_a_recorded_passive_exchange(self):
+        before = plant("HaulingPost.Folktails", 1)
+        before["Components"]["ConstructionSite"] = {}
+        opening = self.key, self.opening[1], {**self.opening[2], "post": before}
+        after = plant("HaulingPost.Folktails", 1)
+        after["Components"]["Inventory:ConstructionSite"] = {}
+        world = {"old": self.world["old"], "post": after}
+        vacant = replace(self.reference[1], cells=struct.pack("<3H", 0x800, 0, 0), entities={1: "old", 2: "post"})
+        bush = replace(self.closing, cells=struct.pack("<3H", 0x1D01, 0, 0), entities={1: "old", 2: "new", 3: "post"},
+                       companion=struct.pack("<3I", 0x500A02, 1, 1))
+        a = self.key, vacant, world
+        b = self.key, bush, {**world, "new": plant("BlueberryBush", 0)}
+        post = Counter({"+Structure": 1})
+        both = post + Counter({"+Crop": 1})
+        # Cell zero is swept when the completed fire step is divisible by 48.
+        trace = [(44113, "0:2:6401:3:3")]
+        added = [("BlueberryBush", 0, 0, 0)]
+        self.assertEqual(compare(opening, a, b, post, both, ticks=240, soil=([], trace)), ([], added, 1))
+        self.assertEqual(compare(opening, b, a, both, post, ticks=240, soil=(trace, [])), (added, [], 1))
+        # A drier sweep followed by recovery must use the result of each previous sweep.
+        cycle = trace + [(44161, "0:2:7425:1:2"), (44209, "0:2:6401:3:3")]
+        self.assertEqual(compare(opening, a, b, post, both, ticks=240, soil=([], cycle)), ([], added, 1))
+        for wrong in ([], trace * 2, cycle[:-1], [*trace, cycle[-1]], [(44112, trace[0][1])], [(44113, "1:2:6401:3:3")],
+                      [(44113, "0:2:6401:3:3,48:0:6401:3:3")], [(44113, "0:2:6401:3:3,48:5:6417:3:3")],
+                      [(44113, "0:3:6401:3:3")], [(44113, "0:2:6402:3:3")],
+                      [(44113, "0:2:6401:1:3")], [(44113, "0:2:6401:3:1")], [(44113, "overflow")]):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                compare(opening, a, b, post, both, ticks=240, soil=([], wrong))
+
     def test_saplings_cannot_hide_other_changes(self):
         for changes in (
             dict(births=0), dict(births=2), dict(entities={1: "b", 2: "new", 3: "old"}),

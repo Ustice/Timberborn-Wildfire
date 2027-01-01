@@ -140,6 +140,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             provider.WaterProbe.Compare(environment, simulation, prepared.Handoff, Registry.Baseline,
                 prepared.Registry.Baseline, observed.Changes.Where(c => !c.WritesAsh()).ToList());
 #endif
+#if WILDFIRE_MEMBERSHIP_PROBE && WILDFIRE_VERIFY_PROJECTION
+        if (trace is not null && inputs is { } accepted)
+            trace.SoilExchange = SoilExchangeTrace.Describe(simulation, environment, accepted.Changes);
+#endif
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
         _nativeLayout = new(observation.Current.CurrentWorld, observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,

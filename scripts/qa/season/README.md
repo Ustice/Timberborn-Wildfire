@@ -507,10 +507,15 @@ python3 -B scripts/qa/season/farm_growth.py REFERENCE CANDIDATE --ticks 240
 Either run can grow new trees or blueberry bushes. The check reconciles each
 run’s dispatches with its own saved arrivals and removals, including the
 completed Hauling Post in the longer trial. Both runs must retire the same
-owners. A new plant unique to one run must occupy a single vacant cell in the
-other and preserve wetness. The comparison checks all material, transport,
-companion, slot and target planes after accounting for those plants and
-matching new owners by species and position. Original bindings must stay intact.
+owners. A plant unique to one run must occupy a single vacant cell in the
+other and inherit that cell’s wetness. The checker then applies only recorded
+soil exchanges for that plant. Each must match its target, prior cell state
+and scheduled sweep, moving one wetness band toward the measured soil band.
+Older recordings without site data still require unchanged wetness.
+
+The comparison checks all material, transport, companion, slot and target
+planes after accounting for those plants and matching new owners by species
+and position. Original bindings must stay intact.
 
 The short run can save at tick 64 or 65 with the corresponding fire phase.
 The long run must reach tick 240 and fire step 44212. Wind can differ between

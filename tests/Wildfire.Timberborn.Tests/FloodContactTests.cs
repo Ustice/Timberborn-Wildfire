@@ -36,6 +36,40 @@ public sealed class FloodContactTests
         Assert.Equal(new FireSimChange[] { new(0, SetWater: 3), new(2, AddWater: 1), new(3, SetWater: 2) }, changes);
     }
 
+#if WILDFIRE_STEP_MESSAGES
+    [Fact]
+    public void SoilTraceUsesThePreStepCellAndSkipsFloodAndPendingInputs()
+    {
+        var field = new TimberbornInitialEnvironmentCapture(new(2, 1, 2), [0, 1],
+            [new(2, 13.586f, 0, true, false), new(3, 12, 0, true, false)],
+            [new(1, 0, 1, 2, 1, 0, 0)]);
+        var sim = Snapshot(field.Grid, [0, 0, 0x1901, Fuel], [0, 0, 7, 8]) with { Tick = 2 };
+        sim.CompanionFields[2] = 0x500A02;
+        List<FireSimChange> changes = [];
+        TimberbornFloodContact.Append(changes, field, sim, null);
+        Assert.Equal(2, changes.Count);
+        Assert.Equal("2:7:6401:3:3", SoilExchangeTrace.Describe(sim, field, changes));
+
+        changes.Clear();
+        TimberbornFloodContact.Append(changes, field, sim with { PendingChanges = [new(2, AddWater: 1)] }, null);
+        Assert.Single(changes);
+        Assert.Equal("none", SoilExchangeTrace.Describe(sim, field, changes));
+    }
+
+    [Fact]
+    public void SoilTraceReportsOverflowInsteadOfPartialEvidence()
+    {
+        var grid = new FireGrid(48 * 33, 1, 1);
+        var field = new TimberbornInitialEnvironmentCapture(grid, [], [], []);
+        ushort wet = PackedCell.SetWater(Fuel, 1);
+        var sim = Snapshot(grid, Enumerable.Repeat(wet, grid.Width).ToArray(), Enumerable.Repeat(1u, grid.Width).ToArray());
+        List<FireSimChange> changes = [];
+        TimberbornFloodContact.Append(changes, field, sim, null);
+        Assert.Equal(33, changes.Count);
+        Assert.Equal("overflow", SoilExchangeTrace.Describe(sim, field, changes));
+    }
+#endif
+
     [Fact]
     public void ResidualFilmDoesNotPreventNormalDryingOrRootUptake()
     {
