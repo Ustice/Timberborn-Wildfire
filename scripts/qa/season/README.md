@@ -1735,7 +1735,10 @@ python3 -B scripts/qa/season/runoff.py compare START_FOLDER RESUME_FOLDER
 Only the first run adds ash. Save after the first contaminated dose,
 then follow a clean deposit and another contaminated dose. Compare
 the saved ash, native water in both layers, washout order, contamination
-volume and the number of new runoff warnings across reload. These three
+volume and the number of new runoff warnings across reload. The paused
+save must preserve depth, overflow and concentration in all six columns.
+After flow resumes, allow rounding below 0.00001 per reading and
+per column’s contamination volume. These three
 deposits are the only ash in this fixture. Check the full packed field for
 stray ash or contamination and compare each surviving deposit’s history.
 The audit uses the saved fire interval remainder to check every completion against
