@@ -494,24 +494,27 @@ This isolates native deletion. It does not ignite the obstacles.
 
 ### Check new trees and bushes in a farm replay
 
-For the private 256×256 farm at fire step 44068, use two completed 64-tick
-recordings with identical opening saves. For each copy run
-`bun scripts/qa/baseline/play.ts wildfire local-verify 64`. Run the ordinary
-projection and session checks first. Choose a reference run with no new trees or bushes.
+Use two completed recordings of the private 256×256 farm at fire step 44068.
+Start each from the same save with
+`bun scripts/qa/baseline/play.ts wildfire local-verify 64` or use 240 for both.
+Run the ordinary projection and session checks first.
 
 ```sh
 python3 -B scripts/qa/season/farm_growth.py REFERENCE CANDIDATE
+python3 -B scripts/qa/season/farm_growth.py REFERENCE CANDIDATE --ticks 240
 ```
 
-The comparison matches extra dispatch arrivals to new plants. Birch, Oak and
-Pine count as trees. A Blueberry Bush counts as a crop in addition to the
-reference run’s planting jobs. Each new plant must claim one empty material
-cell at its own coordinates and preserve wetness. The check compares the full material, transport,
-companion, target and slot planes. New crops can receive different target
-numbers if their species and coordinates match. Original bindings must stay
-intact. The two possible closing times at fire step 44107 require different
-saved phases. Native wind can change independently in each run, so the report
-calls out whether the final winds match. Use a held wind for plume comparisons.
+Either run can grow new trees or blueberry bushes. The check reconciles each
+run’s dispatches with its own saved arrivals and removals, including the
+completed Hauling Post in the longer trial. Both runs must retire the same
+owners. A new plant unique to one run must occupy a single vacant cell in the
+other and preserve wetness. The comparison checks all material, transport,
+companion, slot and target planes after accounting for those plants and
+matching new owners by species and position. Original bindings must stay intact.
+
+The short run can save at tick 64 or 65 with the corresponding fire phase.
+The long run must reach tick 240 and fire step 44212. Wind can differ between
+runs. Use a held wind for plume comparisons.
 
 ### Check whether native events cover the settlement read
 

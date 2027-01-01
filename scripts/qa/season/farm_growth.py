@@ -1,12 +1,15 @@
-"""Compare final ownership in two verified 64-tick replays of the same farm."""
+"""Compare final ownership in two verified 64- or 240-tick replays of the same farm."""
 import argparse
 from collections import Counter
+from dataclasses import replace
 import json
+import re
 import struct
 import zipfile
 from pathlib import Path
 
 from check import digest, require, tick_samples
+from native_membership import membership
 from owned_grid import world_grid
 
 SIDE = 256
@@ -25,125 +28,182 @@ def position(entity):
     return entity["Template"], point["X"], point["Y"], point["Z"]
 
 
-def owners(opening, closing):
-    """Only new crops, trees and bushes can acquire run-local IDs."""
+def plant_family(kind):
+    if kind in ("Carrot", "Sunflower"):
+        return "Crop"
+    require(kind in GROWTH, "Unexpected plant")
+    return GROWTH[kind][0].removeprefix("+")
+
+
+def completed_post(before, after):
+    return (before["Template"] == "HaulingPost.Folktails" and position(before) == position(after)
+            and "ConstructionSite" in before["Components"] and "ConstructionSite" not in after["Components"]
+            and "Inventory:ConstructionSite" in after["Components"])
+
+
+def check_recruit(grid, target, site, occupied):
+    i = cell(site)
+    _, material, properties = GROWTH[site[0]]
+    require(grid.targets[i] == target and occupied[target] == 1, "Plant must occupy its own cell exactly once")
+    packed, = struct.unpack_from("<H", grid.cells, 2 * i)
+    require(packed & 0x130F == material and struct.unpack_from("<I", grid.companion, 4 * i) == (properties,)
+            and struct.unpack_from("<I", grid.slots, 4 * i) == (1,), "Invalid new plant material")
+
+
+def owners(opening, closing, events, ticks, occupied):
+    """Match each run's actual admissions before comparing local target numbers."""
     _, initial, source = opening
     _, grid, world = closing
     identities = {0: None}
+    expected = Counter()
+    retired = set()
     for target, owner in initial.entities.items():
         require(grid.entities.get(target) == owner, "Original binding changed")
         identities[target] = owner
+        if owner in source and owner not in world:
+            require(not occupied[target], "Active material belongs to a retired owner")
+            retired.add(owner)
+            expected["-" + plant_family(source[owner]["Template"])] += 1
+
+    recruits = set()
     for target in grid.entities.keys() - initial.entities.keys():
         owner = grid.entities[target]
-        require(owner not in source and owner in world, "Reused an old identity for a new binding")
+        require(owner in world, "New binding lacks a native entity")
         site = position(world[owner])
-        require(site[0] in GROWTH or site[0] in ("Carrot", "Sunflower"), "Unexpected new owner")
-        identities[target] = site
+        if owner in source:
+            # The longer trial finishes one construction site with its original Guid.
+            require(ticks == 240 and completed_post(source[owner], world[owner]), "Unexpected existing owner")
+            identities[target] = owner
+            expected["+Structure"] += 1
+        else:
+            expected["+" + plant_family(site[0])] += 1
+            identities[target] = site
+            if site[0] in GROWTH:
+                check_recruit(grid, target, site, occupied)
+                recruits.add(owner)
+    require(expected["+Structure"] == int(ticks == 240), "Unexpected construction count")
+    require(expected == events, "Saved membership disagrees with dispatches")
     require(len(set(identities.values())) == len(identities), "Duplicate owner")
-    return identities
+
+    standing = {k: position(v) for k, v in world.items() if v["Template"] in GROWTH}
+    require(standing.keys() - source.keys() == recruits, "Missing plant binding")
+    for owner, entity in source.items():
+        if entity["Template"] in GROWTH and not (ticks == 240 and owner in retired):
+            require(standing.get(owner) == position(entity), "Original plants changed")
+    return identities, {standing[k] for k in recruits}, retired
 
 
-def standing_plants(state):
-    return {key: position(entity) for key, entity in state[2].items()
-            if entity["Template"] in GROWTH}
-
-
-def births_since(initial, closing):
-    current = standing_plants(closing)
-    require(all(current.get(key) == site for key, site in initial.items()), "Original plants changed")
-    return Counter(current[key] for key in current.keys() - initial.keys())
-
-
-def compare(opening, reference, candidate, births):
+def compare(opening, reference, candidate, baseline, events, *, ticks=64):
     key, a, _ = reference
     current, b, _ = candidate
     require(key[0] == current[0], "Fire header changed")
     require(not a.pending and not b.pending and a.air == b.air, "Pending changes or transport differ")
-    standing = standing_plants(opening)
-    require(not births_since(standing, reference), "Use a reference without new trees or bushes")
-    growth = births_since(standing, candidate)
-    expected = Counter(GROWTH[kind][0] for kind, *_ in growth)
-    require(expected == births and all(n == 1 for n in growth.values()), "Plant arrivals disagree")
-    left, right = owners(opening, reference), owners(opening, candidate)
-    require(set(right.values()) == set(left.values()) | growth.keys(), "Missing or extra owner")
-
     pairs = Counter(zip(a.targets, b.targets, strict=True))
-    for target in check_layers(a, b, growth, right):
+    counts_a, counts_b = Counter(), Counter()
+    for (i, j), count in pairs.items():
+        counts_a[i] += count
+        counts_b[j] += count
+    left, first, retired = owners(opening, reference, baseline, ticks, counts_a)
+    right, second, gone = owners(opening, candidate, events, ticks, counts_b)
+    require(retired == gone, "Different original owners retired")
+    require(set(left.values()) - first == set(right.values()) - second, "Missing or extra owner")
+
+    # Add each run's unique plants to the other run's vacant cells.
+    # The resulting materials must agree everywhere. Compare actual target
+    # numbers separately, since Timberborn assigns IDs in arrival order.
+    only_a, only_b = first - second, second - first
+    filled, targets = add_growth(b, a, only_a, left)
+    for target in targets:
+        require(pairs.pop((target, 0), 0) == 1, "Plant must occupy one cell")
+    for target in check_layers(a, filled, only_b, right):
         require(pairs.pop((0, target), 0) == 1, "Plant must occupy one cell")
     for i, j in pairs:
         require(i in left and j in right and left[i] == right[j], "Target changed")
-    return sorted(growth), sum(n for (i, j), n in pairs.items() if i != j)
+    return sorted(only_a), sorted(only_b), sum(n for (i, j), n in pairs.items() if i != j)
+
+
+def cell(plant):
+    _, x, y, z = plant
+    require(0 <= x < SIDE and 0 <= y < SIDE and 0 <= z < 33, "Plant outside the map")
+    return x + SIDE * (y + SIDE * z)
 
 
 def check_layers(a, b, growth, identities):
-    """Apply only the material changes expected at the base of each new plant."""
+    filled, targets = add_growth(a, b, growth, identities)
+    require(filled.cells == b.cells and filled.companion == b.companion and filled.slots == b.slots,
+            "Material planes changed")
+    return targets
+
+
+def add_growth(a, b, growth, identities):
+    """Project material only. Keep both runs' original targets for the ownership check."""
+    if not growth:
+        return a, []
     cells, companion, slots = map(bytearray, (a.cells, a.companion, a.slots))
     targets = []
     for plant in growth:
-        kind, x, y, z = plant
-        require(0 <= x < SIDE and 0 <= y < SIDE and 0 <= z < 33, "Plant outside the map")
-        i = x + SIDE * (y + SIDE * z)
+        i = cell(plant)
         require(a.targets[i] == 0 and identities.get(b.targets[i]) == plant, "Wrong plant target")
         targets.append(b.targets[i])
         old, = struct.unpack_from("<H", cells, 2 * i)
         require(not old & 0x130F and struct.unpack_from("<I", companion, 4 * i) == (1,)
                 and struct.unpack_from("<I", slots, 4 * i) == (0,), "Plant displaced existing material")
-        _, material, properties = GROWTH[kind]
+        _, material, properties = GROWTH[plant[0]]
         struct.pack_into("<H", cells, 2 * i, old | material)
         struct.pack_into("<I", companion, 4 * i, properties)
         struct.pack_into("<I", slots, 4 * i, 1)
-    require((cells, companion, slots) == (b.cells, b.companion, b.slots), "Material planes changed")
-    return targets
+    return replace(a, cells=cells, companion=companion, slots=slots), targets
 
 
-def read(path, *, opening=False):
+def read(path, ticks):
     with zipfile.ZipFile(path) as archive:
         world = json.loads(archive.read("world.json"))
     state = world_grid(world, side=SIDE)
     require(len(state[2]) == len(world["Entities"]), "Duplicate native identity")
     clock = world["Singletons"]["DayNightCycle"]
     elapsed = clock["DayNumber"] * 768 + round(clock["DayProgress"] * 768) - 74498
-    check_clock(state[0], elapsed, opening)
+    check_clock(state[0], elapsed, ticks)
     return state
 
 
-def check_clock(key, elapsed, opening):
-    # The last two possible native ticks have the same committed fire step.
-    expected = (0,) if opening else (64, 65)
+def check_clock(key, elapsed, ticks):
+    # The short run may save one native tick later at the same committed step.
+    expected = (64, 65) if ticks == 64 else (ticks,)
     require(elapsed in expected, "Wrong point in the farm replay")
     steps, phase = divmod(4 + 3 * elapsed, 5)
     tick, = struct.unpack_from("<I", key[0], 20)
     require(tick == 44068 + steps and key[1] == phase * 2000000, "Fire clock diverged")
 
 
-def closing(folder):
+def closing(folder, ticks):
     require((folder / "local-verify").is_file(), "Expected an audited replay")
     final, = (folder / "copy").glob("*.autosave.timber")
-    rows = tick_samples((folder / "game.log").read_text(), "wildfire_owned_runtime_profile", 44068, 44107)
-    events = Counter(change for row in rows for change in row["member_changes"].split(",") if change != "none")
-    return read(final), events
+    log = (folder / "game.log").read_text()
+    require(re.findall(r"^BASELINE complete ticks=(\d+) ", log, re.M) == [str(ticks)], "Wrong replay duration")
+    end = 44068 + (4 + 3 * ticks) // 5
+    rows = tick_samples(log, "wildfire_owned_runtime_profile", 44068, end)
+    report = membership(rows)
+    require("families" in report, "Missing dispatch membership families")
+    return read(final, ticks), report["families"]
 
 
-def replay(base, other):
+def replay(base, other, ticks=64):
     def source(folder):
         return folder / "copy" / (folder.name + ".timber")
 
     require(digest(source(base)) == digest(source(other)), "Different opening saves")
-    opening = read(source(base), opening=True)
-    reference, baseline = closing(base)
-    require(not baseline["+Tree"], "Reference reported tree births")
-    candidate, events = closing(other)
-    # Keep negative counts so a missing field crop cannot disappear in subtraction.
-    events.subtract(baseline)
-    growth, changed = compare(opening, reference, candidate, events)
-    # Timberborn draws a new wind during this interval. Report it, never
-    # infer identical weather or routes from matching material planes.
-    print("New plants", growth, "renumbered cells", changed, "same closing wind", reference[0][2] == candidate[0][2])
+    opening = read(source(base), 0)
+    reference, baseline = closing(base, ticks)
+    candidate, events = closing(other, ticks)
+    left, right, changed = compare(opening, reference, candidate, baseline, events, ticks=ticks)
+    print("Reference only", left, "candidate only", right, "renumbered cells", changed,
+          "same closing wind", reference[0][2] == candidate[0][2])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("reference", type=Path, help="Recording without new trees or bushes")
+    parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument("--ticks", type=int, choices=(64, 240), default=64)
     args = parser.parse_args()
-    replay(args.reference, args.candidate)
+    replay(args.reference, args.candidate, args.ticks)
