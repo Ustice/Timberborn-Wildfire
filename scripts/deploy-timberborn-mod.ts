@@ -3,9 +3,7 @@
 import {
   copyFileSync,
   existsSync,
-  cpSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -13,6 +11,7 @@ import {
 } from "fs";
 import { dirname, join, resolve } from "path";
 import { releaseManifestIdentity, releaseNotices } from "./release-manifest.ts";
+import { modFolderName, playerDataFiles, timberbornDataPath } from "./release-package-validation.ts";
 
 type DeployOptions = {
   allowOpenGame: boolean;
@@ -53,10 +52,8 @@ const home = process.env.HOME ?? "";
 const defaultModsDir = join(home, "Documents", "Timberborn", "Mods");
 const lockDir = join(home, "Library", "Application Support", "Timberborn", "WildfireQA", "locks", "build-deploy.lock");
 const lockInfoPath = join(lockDir, "lock.json");
-const modFolderName = "Wildfire";
 const unityProjectPath = join(repoRoot, "src", "Wildfire.Unity", "UnityBatchmodeProject");
 const computeShaderPath = join(repoRoot, "src", "Wildfire.Unity", "FireSim.compute");
-const timberbornDataPath = join(repoRoot, "src", "Wildfire.Timberborn", "Data");
 const flameShaderPath   = join(repoRoot, "src", "Wildfire.Unity", "WildfireFlame.shader");
 const cloudShaderPath   = join(repoRoot, "src", "Wildfire.Unity", "WildfireCloud.shader");
 const smoothShaderPath  = join(repoRoot, "src", "Wildfire.Unity", "WildfireSmoothing.compute");
@@ -366,6 +363,11 @@ const createCopyPlan = (options: DeployOptions): CopyPlan[] => {
   ]);
 
   return [
+    ...(options.remove ? [] : playerDataFiles()).map(({ source, file }) => ({
+      from: source,
+      to: join(targetDir, file),
+      required: true,
+    })),
     ...requiredAssemblies.map((name) => ({
       from: join(outputDir, name),
       to: join(scriptsDir, name),
@@ -383,25 +385,6 @@ const createCopyPlan = (options: DeployOptions): CopyPlan[] => {
     })),
     ...assetBundlePlan,
   ];
-};
-
-const copyModData = (targetDir: string, dryRun: boolean): void => {
-  if (!existsSync(timberbornDataPath)) {
-    return;
-  }
-
-  if (dryRun) {
-    readdirSync(timberbornDataPath).forEach((entry) => {
-      log(`dry-run copy ${join(timberbornDataPath, entry)} -> ${join(targetDir, entry)}`);
-    });
-    return;
-  }
-
-  mkdirSync(targetDir, { recursive: true });
-  readdirSync(timberbornDataPath).forEach((entry) => {
-    cpSync(join(timberbornDataPath, entry), join(targetDir, entry), { recursive: true });
-    log(`copied ${join(timberbornDataPath, entry)} -> ${join(targetDir, entry)}`);
-  });
 };
 
 const runUnityAssetBundleBuild = (options: DeployOptions): void => {
@@ -628,7 +611,6 @@ const main = (): void => {
     }
 
     writeManifest(targetDir, options.dryRun);
-    copyModData(targetDir, options.dryRun);
     copyArtifacts(plan, options.dryRun);
 
     if (!options.dryRun) {

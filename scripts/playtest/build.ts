@@ -96,7 +96,11 @@ export function verifiedKit(head: string, version: string) {
       // Exclude both .NET projects. Unity still imports the local package
       // in Wildfire.Core/Combustion when it opens the bench project.
       rmSync(join(source, "src/Wildfire.Core/Wildfire.Core.csproj"));
-      rmSync(join(source, "src/Wildfire.Timberborn"), { recursive: true });
+      // Keep the data reference so the final bench can still verify every player file.
+      const adapter = join(source, "src/Wildfire.Timberborn");
+      for (const entry of readdirSync(adapter)) {
+        if (entry !== "Data") rmSync(join(adapter, entry), { recursive: true });
+      }
       run("qa/native/check");
       ensureMac();
       writeFileSync(passed.file, passed.data, { flag: "wx" });

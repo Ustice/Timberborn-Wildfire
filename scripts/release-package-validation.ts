@@ -159,8 +159,16 @@ const validatePlatformLayout = (files: string[]): void => {
   }
 };
 
+export const timberbornDataPath = join(repoRoot, "src", "Wildfire.Timberborn", "Data");
+
+export function playerDataFiles() {
+  requireDirectory(timberbornDataPath);
+  const paths = walkFiles(timberbornDataPath);
+  if (!paths.length) fail(`Empty Timberborn data directory: ${timberbornDataPath}`);
+  return paths.map(source => ({ source, file: relative(timberbornDataPath, source) }));
+}
+
 const validateModData = (artifactDir: string, files: string[]): void => {
-  const sourceDataDir = join(repoRoot, "src", "Wildfire.Timberborn", "Data");
   const expected = new Set([
     "manifest.json",
     ...requiredAssemblies.map((name) => join("Scripts", name)),
@@ -177,9 +185,7 @@ const validateModData = (artifactDir: string, files: string[]): void => {
 
   for (const { source, file } of releaseNotices) checkSource(join(repoRoot, source), file);
 
-  // The final Unity bench runs after the adapter source has been removed.
-  if (!existsSync(sourceDataDir)) return;
-  for (const path of walkFiles(sourceDataDir)) checkSource(path, relative(sourceDataDir, path));
+  for (const { source, file } of playerDataFiles()) checkSource(source, file);
 
   // A local screenshot, report or save extract can have a perfectly ordinary data extension.
   const extra = files.filter((path) => !expected.has(path));

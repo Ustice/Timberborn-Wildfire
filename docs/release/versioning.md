@@ -52,8 +52,9 @@ After publication, check the page link and compare the public ZIP with the verif
   build outputs and staging copies as each phase finishes using them.
   It rebuilds the four Unity bundles, checks the ZIP against staging and runs
   the managed tests on the extracted package. Before the native Unity bench,
-  it removes the Timberborn adapter and the Core project file from the
-  temporary export. Unity still imports the local package in
+  it removes the adapter code and both .NET project files from the temporary
+  export. It keeps the adapter’s `Data` folder so the bench can check each
+  extracted file against its source. Unity still imports the local package in
   `Wildfire.Core/Combustion`. The bench checks both managed DLLs against
   the extracted player assemblies byte for byte. All cleanup stays
   inside the private build directory. The process does not install the

@@ -424,6 +424,22 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
   expect(run("--dry-run")).toBe(0);
 }, 15000);
 
+test("a missing data reference cannot silently disable Workshop payload checks", () => {
+  const { root, workshop, run } = workshopPreflight();
+  expect(run("--dry-run")).toBe(0);
+  const reference = join(root, "src/Wildfire.Timberborn/Data");
+  const payload = join(workshop, "content/version-1.0");
+  const entries = readdirSync(reference);
+  rmSync(reference, { recursive: true });
+  rmSync(join(payload, stationModel));
+  expect(run("--dry-run")).toBe(1);
+
+  // An empty source and payload would otherwise agree on an empty file list.
+  mkdirSync(reference);
+  for (const name of entries) rmSync(join(payload, name), { recursive: true });
+  expect(run("--dry-run")).toBe(1);
+}, 15000);
+
 test("Workshop preflight checks the entire reviewed folder and preserves stray files", () => {
   const { root, workshop, run, vdf, generated } = workshopPreflight();
   expect(run("--dry-run")).toBe(0);
