@@ -120,15 +120,16 @@ checksum and extracted package as above. Record the Wildfire side only.
 Loading without the mod could remove buildings, goods or jobs from the comparison.
 
 ```sh
-bun scripts/qa/baseline/play.ts wildfire phases
+bun scripts/qa/baseline/play.ts wildfire speeds
 python3 -B scripts/qa/baseline/resumed_sweep.py WILDFIRE_TRIAL
 ```
 
 The report reads the saved step and partial second from the copy, checks
 the opening and closing GPU ticks and uses that clock for both callback
-and Unity frame groups. It also accepts a `presentation` recording.
+and Unity frame groups. Use `speeds` for frame pacing alone, `phases` to
+add tick costs or `presentation` to include CPU and GPU frame timings.
 Add `--previous EARLIER_WILDFIRE_TRIAL` to compare two builds.
-Both runs must match on the save, game, display,
+Both runs must match on recording mode, save, game, display,
 work schedule and population. `changeFromPrevious` pairs the same ticks
 and counts complete fire periods at each speed. Negative timing changes
 mean the later build took less time. To estimate Wildfire’s share

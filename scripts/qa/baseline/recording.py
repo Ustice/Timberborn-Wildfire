@@ -59,6 +59,17 @@ def check_session(folder, mode, log):
             "Another mod is active or expected mod missing")
 
 
+def check_timing_protocol(folder, other=None, *, sweep):
+    folders = (folder,) if other is None else (folder, other)
+    phases = (folder / "tick-phases").exists()
+    presentation = (folder / "presentation").exists()
+    for root in folders:
+        require(phases == (root / "tick-phases").exists() == (root / "phases.tsv").exists()
+                and (sweep or not phases), "Mixed or incomplete phase recordings")
+        require(presentation == (root / "presentation").exists() == (root / "presentation.tsv").exists()
+                and (phases or not presentation), "Mixed or incomplete presentation recordings")
+
+
 def recording_log(folder, mode, local_source, *, sweep, budget):
     require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
             "Synthetic delays cannot be mixed with ordinary frame recordings")

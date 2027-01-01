@@ -221,23 +221,26 @@ def by_speed(windows):
 class WindowPair:
     speed: int
     due: bool
-    phase_change: float
+    phase_change: float | None
     previous: Window
     current: Window
 
 
 def complete_pairs(previous, current, deltas, fire=FireClock()):
-    """Join the extra callback time to complete frame windows at the same tick."""
-    require(len(previous) == len(current) == 287 and len(deltas) == 288, "Incomplete speed sweep")
-    for tick, (a, b, change) in enumerate(zip(previous, current, deltas), 1):
+    """Match whole windows even when the recorder skipped phase instrumentation."""
+    require(len(previous) == len(current) == 287, "Incomplete speed sweep")
+    require(deltas is None or len(deltas) == 288, "Incomplete speed sweep")
+    for tick, (a, b) in enumerate(zip(previous, current), 1):
         due = fire.steps(tick) != fire.steps(tick - 1)
-        require(a.tick == b.tick == tick and a.due == b.due == change["due"] == due, "Misaligned phase and frame ticks")
+        require(a.tick == b.tick == tick and a.due == b.due == due, "Misaligned phase and frame ticks")
+        cost = None
+        if deltas is not None:
+            change = deltas[tick - 1]
+            require(change["due"] == due, "Misaligned phase and frame ticks")
+            cost = change["regularToScheduling"]
+            require(isfinite(cost), "Invalid phase difference")
         if tick % 96 == 0:
             continue
-        cost = change["regularToScheduling"]
-        require(isfinite(cost), "Invalid phase difference")
-        # Preserve negative deltas. A later slow frame still counts against
-        # this tick even if the singleton callback itself finished on time.
         yield WindowPair(1 + tick // 96, due, cost, a, b)
 
 
@@ -282,9 +285,11 @@ def build_comparison(previous, current, deltas, fire=FireClock()):
     pairs = list(complete_pairs(previous, current, deltas, fire))
 
     def stats(rows):
-        return dict(count=len(rows),
-                    medianChangeMs=round(median(p.phase_change for p in rows), 3),
-                    faster=sum(p.phase_change < 0 for p in rows),
+        costs = {}
+        if deltas is not None:
+            costs = dict(medianChangeMs=round(median(p.phase_change for p in rows), 3),
+                         faster=sum(p.phase_change < 0 for p in rows))
+        return dict(count=len(rows), **costs,
                     medianPeakChangeMs=round(median(p.current.peak - p.previous.peak for p in rows), 3),
                     previousOver25=sum(p.previous.peak >= 25 for p in rows),
                     currentOver25=sum(p.current.peak >= 25 for p in rows),
@@ -321,6 +326,7 @@ def stalls_by_cost(pairs):
     bands = defaultdict(list)
     for pair in pairs:
         if pair.due:
+            require(pair.phase_change is not None, "Need phase timings to group by cost")
             bands[floor(pair.phase_change)].append((pair.previous.peak, pair.current.peak))
 
     return [dict(fromMs=lower, count=len(peaks),

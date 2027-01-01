@@ -9,22 +9,24 @@ import presentation
 from compare import audit_trial, local_schedule, paired_conditions, speed_groups
 from frame_clock import collection_gaps, saved_clock
 from population import history, paired_population, read_population
-from recording import check_steam_pair, require
+from recording import check_steam_pair, check_timing_protocol, require
 
 
 def measure(folder, seal, fire):
     trial = audit_trial(folder, "wildfire", 288, local_source=seal, sweep=True, fire=fire)
-    require((folder / "presentation").exists() == (folder / "presentation.tsv").exists(),
-            "Incomplete presentation recording")
-    costs = phases.read(folder, fire)
+    require(not (folder / "step-times.tsv").exists(), "Extra step instrumentation")
     windows = frame_windows.read(folder, 288, fire)
-    require(all(w.due == costs[w.tick - 1]["due"] for w in windows), "Misaligned phase and frame ticks")
+    costs = None
+    if (folder / "tick-phases").exists():
+        costs = phases.read(folder, fire)
+        require(all(w.due == costs[w.tick - 1]["due"] for w in windows), "Misaligned phase and frame ticks")
     return trial, costs, windows
 
 
 def report(folder, previous=None):
     # Both archive audits check the entire save against this digest. One
     # saved clock therefore drives both the callbacks and the frame windows.
+    check_timing_protocol(folder, previous, sweep=True)
     seal = (folder / "local-source").read_text()
     fire = saved_clock(folder / "copy" / (folder.name + ".timber"))
     trial, costs, windows = measure(folder, seal, fire)
@@ -32,8 +34,10 @@ def report(folder, previous=None):
     result = dict(**trial.conditions, origin=origin, savedStep=fire.saved_step, phase=fire.phase,
                   finalStep=fire.saved_step + trial.rows[-1].step,
                   collectionGaps=dict(wildfire=collection_gaps(trial.rows)),
-                  speeds=speed_groups(trial.rows), phases=phases.summarize(costs),
+                  speeds=speed_groups(trial.rows),
                   frameWindows=frame_windows.by_speed(windows))
+    if costs is not None:
+        result["phases"] = phases.summarize(costs)
     current_frames = presentation.read(folder) if (folder / "presentation").exists() else None
     if current_frames is not None:
         result["presentation"] = presentation.summarize(current_frames, costs)
@@ -50,9 +54,8 @@ def report(folder, previous=None):
     require(local_schedule(previous) == (origin, work), "Different local clock or work schedule")
     result["population"] = paired_population(previous, folder)
     require(result["population"], "Missing population recording")
-    require((previous / "presentation").exists() == (current_frames is not None), "Mixed presentation recordings")
     result["collectionGaps"]["previous"] = collection_gaps(earlier.rows)
-    deltas = phases.differences(prior_costs, costs)
+    deltas = phases.differences(prior_costs, costs) if costs is not None else None
     comparison = frame_windows.build_comparison(prior_windows, windows, deltas, fire)
     if current_frames is not None:
         prior_frames = presentation.read(previous)

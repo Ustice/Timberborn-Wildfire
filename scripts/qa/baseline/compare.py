@@ -11,7 +11,8 @@ from dispatch import verify_dispatches
 from frame_clock import DAWN, SHIFT, END, FireClock, Interval, collection_gaps, full_window, intervals, summarize
 from material_report import fuel_report, rebuild_counts as rebuild_counts
 from population import paired_population
-from recording import check_steam_pair, graphics_settings, recording_log, recording_settings, require
+from recording import (check_steam_pair, check_timing_protocol, graphics_settings, recording_log,
+                       recording_settings, require)
 
 
 def groups(rows):
@@ -188,13 +189,7 @@ def compare_local(control, wildfire):
             "Different local sources")
     sweep = (control / "speed-sweep").exists()
     require(sweep == (wildfire / "speed-sweep").exists(), "Mixed speed protocols")
-    phases = (control / "tick-phases").exists()
-    require(phases == (wildfire / "tick-phases").exists() == (control / "phases.tsv").exists()
-            == (wildfire / "phases.tsv").exists() and (sweep or not phases), "Mixed or incomplete phase recordings")
-    presentation = (control / "presentation").exists()
-    require(presentation == (wildfire / "presentation").exists() == (control / "presentation.tsv").exists()
-            == (wildfire / "presentation.tsv").exists() and (phases or not presentation),
-            "Mixed or incomplete presentation recordings")
+    check_timing_protocol(control, wildfire, sweep=sweep)
     end = 288 if sweep else 240
     reference = audit_trial(control, "control", end, local_source=seal, sweep=sweep)
     trial = audit_trial(wildfire, "wildfire", end, local_source=seal, sweep=sweep)

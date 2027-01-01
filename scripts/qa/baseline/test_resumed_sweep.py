@@ -88,6 +88,53 @@ class ResumedSweepTests(unittest.TestCase):
         self.assertEqual(delta["firePeriods"]["all"]["previousOnlyOver25"], 168)
         self.assertEqual([r["count"] for r in delta["firePeriods"]["bySpeed"]], [56, 56, 56])
 
+    def use_plain_speeds(self):
+        for name in ("tick-phases", "phases.tsv"):
+            (self.folder / name).unlink()
+
+    def test_plain_speeds_keep_saved_frame_groups_without_inventing_phase_costs(self):
+        timed = report(self.folder)
+        self.use_plain_speeds()
+        plain = report(self.folder)
+        del timed["phases"]
+        self.assertEqual(plain, timed)
+
+        previous = self.previous()
+        frames = self.folder / "unity.tsv"
+        frames.write_text(frames.read_text().replace("2 2 40000\n", "2 2 16000\n"))
+        delta = report(self.folder, previous)["changeFromPrevious"]
+        self.assertEqual(delta["scheduled"]["all"]["previousOnlyOver25"], 1)
+        self.assertEqual(delta["between"]["all"]["previousOnlyOver25"], 0)
+        self.assertEqual(delta["firePeriods"]["bySpeed"][0]["previousOnlyOver25"], 1)
+        for group in ("scheduled", "between"):
+            for row in [delta[group]["all"], *delta[group]["bySpeed"]]:
+                self.assertNotIn("medianChangeMs", row)
+                self.assertNotIn("faster", row)
+
+    def test_plain_speeds_reject_mixed_or_incomplete_instrumentation(self):
+        previous = self.previous()
+        self.use_plain_speeds()
+        for a, b in ((self.folder, previous), (previous, self.folder)):
+            with self.assertRaisesRegex(ValueError, "phase recording"):
+                report(a, b)
+        for name in ("tick-phases", "phases.tsv", "step-times.tsv"):
+            path = self.folder / name
+            path.touch()
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "phase recording|step instrumentation"):
+                report(self.folder)
+            path.unlink()
+        (self.folder / "presentation").write_text("1")
+        (self.folder / "presentation.tsv").touch()
+        with self.assertRaisesRegex(ValueError, "presentation recording"):
+            report(self.folder)
+
+    def test_plain_speeds_still_need_one_frame_per_native_tick(self):
+        self.use_plain_speeds()
+        native = self.folder / "native.tsv"
+        native.write_text(native.read_text().replace("1\t40\t1\t1", "1\t40\t2\t2"))
+        with self.assertRaisesRegex(ValueError, "Multiple ticks per frame"):
+            report(self.folder)
+
     def test_collection_gaps_keep_each_runs_clock_and_callback_order(self):
         previous = self.previous()
         native = previous / "native.tsv"
@@ -125,7 +172,7 @@ class ResumedSweepTests(unittest.TestCase):
 
     def test_changed_source_and_incomplete_observations_fail(self):
         for filename, error in (("local-source", "Input changed"), ("population.tsv", "Incomplete population"),
-                                ("presentation", "Incomplete presentation")):
+                                ("presentation", "incomplete presentation")):
             path = self.folder / filename
             previous = path.read_text() if path.exists() else None
             path.write_text("a" * 64 if filename == "local-source" else "")
