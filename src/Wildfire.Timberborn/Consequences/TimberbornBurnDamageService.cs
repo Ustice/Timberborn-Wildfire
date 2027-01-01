@@ -12,7 +12,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         new(StringComparer.Ordinal);
     // Only UpdateState and ReplaceStates may write to the published ledger.
     private Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> _states = new();
-    private Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> _registrations = new();
+    private RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> _registrations = new();
     private FireGrid? _grid;
     private IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent> _lastAppliedEventsByTargetKey =
         new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent>();
@@ -123,7 +123,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         }
 
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states = new();
-        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new();
+        RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new();
         foreach (TimberbornBurnDamageTargetRegistration target in registrations)
         {
             TargetStateBuildResult result = BuildState(grid, target, descriptors);
@@ -161,7 +161,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         {
             [target.TargetKey] = updated,
         };
-        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new(_registrations)
+        RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new(_registrations)
         {
             [target.TargetKey] = CreateRegistration(target, result),
         };
@@ -176,7 +176,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             return false;
         }
 
-        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new(_registrations)
+        RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new(_registrations)
         {
             [targetKey] = target with { IsActive = false },
         };
@@ -192,9 +192,9 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             return false;
         }
 
-        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new(_registrations);
+        RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets = new(_registrations);
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states = new(_states);
-        targets.Remove(targetKey);
+        targets.Remove(targetKey, out _);
         states.Remove(targetKey);
         PublishRegistration(_grid!.Value, targets, states, new[] { targetKey });
         return true;
@@ -214,7 +214,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
 
     private void PublishRegistration(
         FireGrid grid,
-        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets,
+        RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets,
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states,
         IReadOnlyCollection<TimberbornBurnDamageTargetKey> invalidatedEventKeys,
         bool reset = false)

@@ -12,7 +12,7 @@ public sealed partial class TimberbornBurnDamageService
         ValidateMembershipGrid(grid);
         var current = observed.ToDictionary(target => target.TargetKey);
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>();
-        var targets = new Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>();
+        var targets = new RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget>();
         var changed = _states.Keys.Where(key => !current.ContainsKey(key)).ToHashSet();
         foreach (var target in current.Values)
         {
@@ -44,8 +44,8 @@ public sealed partial class TimberbornBurnDamageService
 
         // All observations validate before publication or deletion of a retained owner.
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(_states);
-        var targets = new Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>(_registrations);
-        foreach (var key in removed) { states.Remove(key); targets.Remove(key); }
+        var targets = new RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget>(_registrations);
+        foreach (var key in removed) { states.Remove(key); targets.Remove(key, out _); }
         foreach (var item in updated)
         {
             states[item.TargetKey] = item.Result.State;

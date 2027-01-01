@@ -19,7 +19,7 @@ public sealed partial class TimberbornBurnDamageService
     // Owned hits carry their original target. Only a cell query or a request
     // for overlap statistics needs the current occupant of every cell.
     // Never close over a service or its mutable damage ledger.
-    private void UseVerifiedRegistration(FireGrid grid, Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets,
+    private void UseVerifiedRegistration(FireGrid grid, RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets,
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states)
     {
         var totals = Summarize(grid, states);
@@ -60,7 +60,7 @@ public sealed partial class TimberbornBurnDamageService
 
     private readonly record struct RegistrationTotals(int CellCapacity, int Missing, int Capacity, int Maximum, int Zero)
     {
-        internal CellCoverage Index(Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> targets,
+        internal CellCoverage Index(RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> targets,
             Func<TimberbornBurnDamageTargetKey, RegisteredTarget, IReadOnlyList<int>> footprint)
         {
             // Trees and tall buildings contribute several cells. Size by footprint

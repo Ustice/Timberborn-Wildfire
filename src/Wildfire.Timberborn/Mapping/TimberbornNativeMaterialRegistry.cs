@@ -45,6 +45,10 @@ public sealed partial class TimberbornNativeMaterialRegistry
     internal bool HasEntityBinding(Guid id) => _entries.ContainsKey(id);
     // Reconcile publishes a new map; the returned read view remains stable for a guarded plan.
     internal IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> DesiredCells => _cells;
+    // Each published page is immutable. Its identity covers both visible
+    // slots and hidden contributors, even across sibling plans.
+    internal IEnumerable<IReadOnlyDictionary<int, TimberbornResolvedMaterialCell>> DesiredPages => _cells.Pages;
+
     internal FireSimBaselineDefinition GetBaselineDefinition(int cellIndex) => _baseline.GetCell(cellIndex);
 
     public TimberbornNativeMaterialRegistry(FireGrid grid, IEnumerable<int> solidTerrainCells)
