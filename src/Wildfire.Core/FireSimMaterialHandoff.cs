@@ -51,20 +51,17 @@ public enum FireSimMaterialHandoffMode : uint
 /// <summary>One immutable GPU-authored outgoing state. Only validated accepted receipts create archives.</summary>
 public sealed class FireSimMaterialArchive
 {
-    internal FireSimMaterialArchive(uint token, int cellIndex, FireSimMaterialIdentity identity, uint cell, uint companion)
-    {
-        CaptureToken = token;
-        SourceCellIndex = cellIndex;
-        Identity = identity;
-        PackedCell = cell;
-        Companion = companion;
-    }
+    // The archive object proves provenance. Only its immutable data is shared
+    // with snapshots, so loading or copying a row cannot authorize a handoff.
+    internal FireSimMaterialArchive(uint token, int cellIndex, FireSimMaterialIdentity identity, uint cell, uint companion) =>
+        Snapshot = new(identity, token, cellIndex, cell, companion);
 
-    public uint CaptureToken { get; }
-    public int SourceCellIndex { get; }
-    public FireSimMaterialIdentity Identity { get; }
-    public uint PackedCell { get; }
-    public uint Companion { get; }
+    internal FireSimMaterialArchiveSnapshot Snapshot { get; }
+    public uint CaptureToken => Snapshot.CaptureToken;
+    public int SourceCellIndex => Snapshot.SourceCellIndex;
+    public FireSimMaterialIdentity Identity => Snapshot.Identity;
+    public uint PackedCell => Snapshot.PackedCell;
+    public uint Companion => Snapshot.Companion;
 }
 
 public sealed class FireSimMaterialHandoffRequest
