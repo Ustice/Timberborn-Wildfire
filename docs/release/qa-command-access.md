@@ -1,8 +1,17 @@
 # QA command access in release
 
-Local development builds enable QA mutations by default, in both Debug and Release configurations. No launch argument or keyboard shortcut is needed. The command policy uses the compiled build default and exact process-argument overrides when the bridge is constructed; it is not a player setting or saved-world field.
+Local Debug and Release builds enable QA mutations by default. The file bridge
+chooses access at startup from the compiled default and exact launch arguments.
+Loading a save or changing player settings cannot change access.
 
-Release and Workshop packagers pass `--release-qa-policy` to the deploy script. It requires a fresh build with `-p:WildfireDevelopmentQa=false` and `-p:WildfireReleasePackage=true`. Packaged builds default to diagnostics. The package property also excludes private playtest switches and the delivery timing probe. This matters because MSBuild imports environment variables such as `ForestDrill` and `WildfireVerifyProjection` from the calling shell. Direct local builds default `WildfireDevelopmentQa` to `true`.
+Release and Workshop packagers pass `--release-qa-policy` to the deploy script.
+It requires a fresh build with `-p:WildfireDevelopmentQa=false` and
+`-p:WildfireReleasePackage=true`. The player build defaults to diagnostics
+and excludes private probes. MSBuild imports environment variables, so
+[the shared build rules](../../build/Timberborn.Trace.props) reset inherited
+`DefineConstants` before the adapter, observer and tests add their own
+symbols. This keeps a playtest shell from enabling development commands
+or per-tick logging in a player package.
 
 ## Available commands
 
@@ -13,6 +22,8 @@ Release and Workshop packagers pass `--release-qa-policy` to the deploy script. 
 | Diagnostics | `qa-borrowed-duty-status` | Report an explicit development offer and current borrowed executor ownership; no recruitment. |
 | Diagnostics | `qa-save-status <request-guid>` | Read the result of a native QA save request. |
 | Diagnostics | `qa-frame-profile start <seconds>`, `qa-frame-profile status` | Sample frame intervals for 5 to 300 seconds or read the current profile. The settlement command host handles this separately, so it does not appear in bridge help. |
+| Development | `qa-save-copy <request-guid> <QA-name>` | Queue a separate save of the loaded settlement. Check completion with `qa-save-status`. |
+| Development | `qa-game-speed 0`, `qa-game-speed 1` | Pause or resume at normal speed. |
 | Development | `qa-borrowed-duty-arm <donor-guid> <x> <y> <z>`, `qa-borrowed-duty-cancel` | Arm one explicit workplace offer or request its cancellation. Arm also requires `--wildfire-enable-borrowed-duty`; [controller semantics](../qa/borrowed-duty-native-prototype.md). |
 | Development | `qa-delta-stimulus`, `qa-building-burnout-stimulus`, `qa-burn-duration-stimulus`, `qa-stored-material-stimulus` | Force heat, burn, or stored-material consequence scenarios. |
 | Development | `qa-water-suppression-stimulus`, `qa-ash-water-stimulus` | Force water/ash suppression or washout inputs. |
