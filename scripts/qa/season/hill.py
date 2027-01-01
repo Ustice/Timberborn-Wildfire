@@ -7,7 +7,7 @@ from bell_crew import active_duties, duty_steps, saved_roles
 from bell_stores import audit_stores, return_stores, store_limits
 from bell_water import audit_water, check_buckets
 from check import Reading, check_archive, check_package, digest, player_steps, require
-from district import duties, saved_buckets, saved_duty, water_trips, world
+from district import duties, saved_duty, volunteer_buckets, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
 from mist_refill import refill_worker, tower_state
@@ -136,24 +136,8 @@ def brigade_water(lines, before, after, mode):
     return audit_stores(lines, before, after, include_rack=mode == "hill-stores", allow_tank=True)
 
 
-def recall_buckets(entities, *, allow_delivery):
-    carriers = saved_buckets(entities)
-    for entity in entities:
-        if entity["Id"].replace("-", "") not in carriers:
-            continue
-        binding = entity["Components"]["Wildfire.BorrowedReturn"]
-        require(not binding.get("WardenTank"), "Expected a volunteer bucket, found a Warden tank")
-        trip = saved_duty(entity)
-        if not trip:
-            continue  # The carrier may be waiting for storage during an ordinary job.
-        returning = trip["Phase"] == 3 and trip["ReturnOnly"] and not trip["WaterSortie"]
-        delivering = trip["Phase"] in (6, 7) and trip["WaterSortie"] and not trip["ReturnOnly"]
-        require(returning or (allow_delivery and delivering), "Saved job cannot own this loaded bucket")
-    return carriers
-
-
 def recall_opening(before, settle):
-    opening = recall_buckets(before, allow_delivery=not settle)
+    opening = volunteer_buckets(before, allow_delivery=not settle)
     rack, initial = return_stores(before)
     limits = store_limits(rack, initial)
     require(all(initial[key] == 30 for key in initial if key != rack),
@@ -229,7 +213,7 @@ def recall(trial, source, end, log, settle, ticks):
     check_return_duty(rows)
     check_buckets(flow, rows, [])
     require(not flow.pickups and flow.opening == opening and not flow.throws, "New duty after recall")
-    require(flow.carried.keys() == recall_buckets(after, allow_delivery=False), "Saved water missing or duplicated")
+    require(flow.carried.keys() == volunteer_buckets(after, allow_delivery=False), "Saved water missing or duplicated")
     credits = flow.single_returns()
     require(credits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
     check_released(credits, after)

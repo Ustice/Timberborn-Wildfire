@@ -95,6 +95,22 @@ def saved_buckets(entities):
     return saved
 
 
+def volunteer_buckets(entities, *, allow_delivery):
+    carriers = saved_buckets(entities)
+    for entity in entities:
+        if entity["Id"].replace("-", "") not in carriers:
+            continue
+        binding = entity["Components"]["Wildfire.BorrowedReturn"]
+        require(not binding.get("WardenTank"), "Expected a volunteer bucket, found a Warden tank")
+        trip = saved_duty(entity)
+        if not trip:
+            continue  # The carrier may be waiting for storage during an ordinary job.
+        returning = trip["Phase"] == 3 and trip["ReturnOnly"] and not trip["WaterSortie"]
+        delivering = trip["Phase"] in (6, 7) and trip["WaterSortie"] and not trip["ReturnOnly"]
+        require(returning or (allow_delivery and delivering), "Saved job cannot own this loaded bucket")
+    return carriers
+
+
 def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=(), flow=None):
     if flow is not None:
         require(not handoffs and not opening, "Use the ledger's handoffs and opening buckets")

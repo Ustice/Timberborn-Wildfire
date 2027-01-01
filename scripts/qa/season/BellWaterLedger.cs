@@ -24,6 +24,8 @@ internal sealed class BellWaterLedger : IDisposable
     internal event Action<BorrowedDutyExecutor, BorrowedDutyExecutor> BucketMoved;
     internal event Action<BorrowedDutyExecutor, Inventory, int, int> BucketReturned;
 
+    internal void Checkpoint(string filename) => entries.Add($"checkpoint {filename}");
+
     internal void Tank(Inventory tank) => Watch(tank, tank.GetComponent<EntityComponent>().EntityId, null);
 
     internal void Volunteer(BorrowedDutyExecutor actor, bool resume = false) =>

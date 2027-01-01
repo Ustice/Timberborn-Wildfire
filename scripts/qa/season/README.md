@@ -111,9 +111,14 @@ or haul water. An empty pond does not rule out other natural sources.
 
 Each unused bucket must immediately credit one unit to a district tank or
 the Fire Bell return rack, including after a reload. The rack cannot supply
-emergency pickups. Older crossing recordings (`bell-watch` set to `1`)
-watched only the tanks. They report unmatched returns as unverified.
-New recordings (`stores`) fail if any storage receipt is missing.
+emergency pickups. Each intermediate save has a marker in the inventory
+event stream. At that marker the replay checks every tank, the rack and
+which volunteers carry a bound unit of water. A rendered duty sample can
+fall on either side of a save at the same fire tick.
+
+The `bell-watch` value identifies the evidence available. Current runs use
+`checkpoints`. Archived `stores` runs check receipts and opening and closing
+stock. Tank-only runs (`1`) report unmatched returns as unverified.
 Keep the private saves, ledger and traces out of the release.
 
 For each pair run `python3 -B scripts/qa/season/bell_cost.py OFF_FOLDER ON_FOLDER`

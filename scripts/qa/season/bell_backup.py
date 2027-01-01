@@ -4,10 +4,11 @@ import re
 import sys
 
 from bell_resume import check_trace
-from bell_stores import audit_stores, tanks
+from bell_stores import audit_stores, return_stores, tanks
+from bell_water import WaterCheckpoint
 from check import Reading, check_player, digest, require
 from delivery import coordinates
-from district import duties, saved_duty, water_trips, workplaces, world
+from district import duties, saved_duty, volunteer_buckets, water_trips, workplaces, world
 from incident import PINE, audit, checkpoints, verify_advanced, write_advanced
 
 SOURCES = {
@@ -30,12 +31,21 @@ def prepare(mode, source, dest):
     verify_advanced(source, dest, toggle)
 
 
-def crossing_water(folder, before, after, *, allow_tank, handoffs=(), loaded_workers=()):
+def crossing_water(folder, before, after, *, allow_tank, handoffs=(), loaded_workers=(),
+                   saves=()):
     recording = (folder / "bell-watch").read_text()
-    require(recording in ("1", "stores"), "Unknown crossing water recording")
+    require(recording in ("1", "stores", "checkpoints"), "Unknown crossing water recording")
+    snapshots = []
+    if recording == "checkpoints":
+        require(saves, "Missing crossing saves")
+        for name in saves:
+            entities = world(folder / name)["Entities"]
+            _, stock = return_stores(entities)
+            carriers = volunteer_buckets(entities, allow_delivery=True)
+            snapshots.append(WaterCheckpoint(name, stock, carriers))
     lines = (folder / "bell-water.txt").read_text().splitlines()
-    return audit_stores(lines, before, after, include_rack=recording == "stores", allow_tank=allow_tank,
-                        handoffs=handoffs, loaded_workers=loaded_workers)
+    return audit_stores(lines, before, after, include_rack=recording != "1", allow_tank=allow_tank,
+                        handoffs=handoffs, loaded_workers=loaded_workers, checkpoints=snapshots)
 
 
 def pending_bell_return(trip, binding, bell):
@@ -141,7 +151,8 @@ def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
     for entities in (world(source)["Entities"], before, end):
         bell, _, _ = workplaces(entities)
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"] is allow, "Lost water policy")
-    flow = crossing_water(folder, before, end, allow_tank=allow, handoffs=handoffs, loaded_workers=saved_shore)
+    flow = crossing_water(folder, before, end, allow_tank=allow, handoffs=handoffs,
+                          loaded_workers=saved_shore, saves=saves[:-1])
     rows = duties(log)
     pours = water_trips(rows, end, flow=flow)
     if mode == "wet-filters":

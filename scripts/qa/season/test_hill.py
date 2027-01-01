@@ -1,10 +1,13 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from zipfile import ZipFile
 
 from bell_backup import crossing_water
+from district import volunteer_buckets
 from hill import (brigade_water, check_return_steps, check_released, check_return_duty, check_waiting, pollute,
-                  recall_buckets, recall_opening, verify_refill_route, verify_sprays)
+                  recall_opening, verify_refill_route, verify_sprays)
 
 
 def cloud(steps, *left):
@@ -29,10 +32,11 @@ RACK = "a" * 32
 TANKS = [str(i) * 32 for i in range(4)]
 
 
-def district(bell_water, *carriers):
-    def inventory(amount):
-        return {"Storage": {"Goods": [{"Good": "Water", "Amount": amount}]}}
+def inventory(amount):
+    return {"Storage": {"Goods": [{"Good": "Water", "Amount": amount}]}}
 
+
+def district(bell_water, *carriers):
     bell = {"Inventory:Wildfire.BucketReturns": inventory(bell_water)}
     tank = {"Inventory:Stockpile": inventory(30)}
     worker = {"Wildfire.BorrowedReturn": {"Assigned": True}, "Inventory:Wildfire.WardenEquipment": inventory(1)}
@@ -74,6 +78,44 @@ class BrigadeWaterTest(TestCase):
                 replay(old)
             marker.write_text("1")
             self.assertEqual(replay(old).uncredited_returns, 1)
+
+    def test_crossing_checks_each_saved_store_and_carrier_before_the_final_return(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "bell-watch").write_text("checkpoints")
+            name = "fire-16330.timber"
+            filled = [*self.openings(0), f"bucket {self.actor} Produced 1 1 -"]
+            marker = f"checkpoint {name}"
+            deposit = f"bucket {self.actor} None 0 0 -"
+            credit = f"tank {RACK} None 1 1 -"
+
+            def replay(entities, events=(marker, deposit, credit)):
+                with ZipFile(folder / name, "w") as archive:
+                    archive.writestr("world.json", json.dumps({"Entities": entities}))
+                (folder / "bell-water.txt").write_text("\n".join([*filled, *events]))
+                return crossing_water(folder, district(0), district(1), allow_tank=False, saves=[name])
+
+            saved = district(0, self.actor)
+            self.assertEqual(replay(saved).single_returns()[self.actor].tank, RACK)
+            with self.assertRaisesRegex(ValueError, "carriers.*fire-16330"):
+                replay(district(0, "c" * 32))
+            unbound = district(0, self.actor)
+            del unbound[1]["Components"]["Wildfire.BorrowedReturn"]
+            with self.assertRaisesRegex(ValueError, "Unbound water"):
+                replay(unbound)
+            tank = district(0, self.actor)
+            tank[1]["Components"]["Wildfire.BorrowedReturn"]["WardenTank"] = True
+            with self.assertRaisesRegex(ValueError, "Warden tank"):
+                replay(tank)
+            shifted = district(1, self.actor)
+            shifted[-1]["Components"]["Inventory:Stockpile"] = inventory(29)
+            with self.assertRaisesRegex(ValueError, "stock.*fire-16330"):
+                replay(shifted)
+            for markers in ([], [marker, marker], ["checkpoint fire-16360.timber"]):
+                with self.subTest(markers=markers), self.assertRaisesRegex(ValueError, "checkpoint"):
+                    replay(saved, [*markers, deposit, credit])
+            with self.assertRaisesRegex(ValueError, "transfer"):
+                replay(district(0), [deposit, marker, credit])
 
     def test_same_volunteer_can_deposit_twice_but_needs_both_credits(self):
         trip = [f"bucket {self.actor} Produced 1 1 -", f"bucket {self.actor} None 0 0 -"]
@@ -167,7 +209,7 @@ class HillsideTest(TestCase):
         c["Wildfire.BorrowedDutyExecutor"] = {"Phase": 6, "ReturnOnly": False, "WaterSortie": True}
         self.assertEqual(recall_opening(entities, settle=False)[0], {"carrier"})
         with self.assertRaisesRegex(ValueError, "bucket"):
-            recall_buckets(entities, allow_delivery=False)
+            volunteer_buckets(entities, allow_delivery=False)
         c["Wildfire.BorrowedDutyExecutor"] = job
         c["Wildfire.BorrowedReturn"]["WardenTank"] = True
         with self.assertRaisesRegex(ValueError, "Warden"):

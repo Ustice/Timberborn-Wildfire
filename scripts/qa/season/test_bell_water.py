@@ -1,6 +1,6 @@
 import unittest
 
-from bell_water import StorageCredit, audit_water
+from bell_water import StorageCredit, WaterCheckpoint, audit_water
 from district import water_trips
 from bell_filter_reload import check_replacements
 from bell_backup import check_filters, closed_crew
@@ -23,6 +23,12 @@ def follow(*events, allow=True, end=15):
 
 
 class BellWaterTests(unittest.TestCase):
+    def test_tank_pickup_cannot_use_a_debit_before_the_save(self):
+        save = WaterCheckpoint("fire-16330.timber", {TANK: 15}, set())
+        with self.assertRaisesRegex(ValueError, "matching one-unit tank debit"):
+            audit_water([START, DEBIT, f"checkpoint {save.name}", FILL, THROW],
+                        {TANK: 16}, {TANK: 15}, allow_tank=True, checkpoints=[save])
+
     def test_saved_bucket_at_the_throwing_stop_does_not_need_a_second_fill(self):
         opening = f"bucket {WORKER} Open 1 1 -"
         flow = audit_water([opening, THROW], {}, {}, allow_tank=False, loaded_workers={WORKER})

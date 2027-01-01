@@ -30,6 +30,13 @@ class StorageCredit:
     after: int
 
 
+@dataclass(frozen=True)
+class WaterCheckpoint:
+    name: str
+    stock: dict[str, int]
+    carriers: set[str]
+
+
 @dataclass
 class BucketFlow:
     handoffs: list[Handoff] = field(default_factory=list)
@@ -55,7 +62,8 @@ class BucketFlow:
         return receipts
 
 
-def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=(), loaded_workers=()):
+def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=(), loaded_workers=(),
+                checkpoints=()):
     """Recover each bucket's source and disposition from ordered native stock callbacks."""
     if capacities is None:
         capacities = {owner: 30 for owner in opening}
@@ -66,10 +74,20 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
     previous_debit = None
     pending_credit = None
     expected = deque(handoffs)
+    saves = deque(checkpoints)
     pending = set(loaded_workers)
     events = deque(lines)
     while events:
         line = events.popleft()
+        if line.startswith("checkpoint "):
+            require(saves, f"Unexpected {line}")
+            saved = saves.popleft()
+            require(line == f"checkpoint {saved.name}", f"Expected checkpoint {saved.name}, got {line}")
+            require(not pending and pending_credit is None, f"Incomplete transfer at {saved.name}")
+            require(stock == saved.stock, f"Water stock disagrees with {saved.name}")
+            require(flow.carried.keys() == saved.carriers, f"Bucket carriers disagree with {saved.name}")
+            previous_debit = None
+            continue
         entry = re.fullmatch(r"(tank|bucket) ([0-9a-f]{32}) (Open|None|Produced|Consumed|Imported|Exported) "
                              r"(\d+) (\d+) (-|[0-9a-f]{32})", line)
         require(entry, "Unreadable stock event")
@@ -140,6 +158,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
         previous_debit = None
 
     require(not pending, "Missing loaded worker at opening")
+    require(not saves, "Missing water checkpoint")
     require(not expected, "Missing paired bucket transfer")
     require(opening.keys() == stock.keys() and stock == closing, "Tank ledger disagrees with saved stock")
     return flow
