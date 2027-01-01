@@ -1,5 +1,7 @@
 # Wildfire music prototype
 
+[Adaptive music findings, timing measurements and integration plan](ADAPTIVE-MUSIC.md)
+
 ## Embers on the Wind
 
 The long arrangement uses a five-file pack. The four active loops are 50 seconds each, with a 40-second one-shot ending. Each loop is 40 bars in 6/8 at 96 dotted-quarter beats per minute. Keep the complete PCM files intact, including the overlap at each wrap. The full four-minute listening mix is separate from the pack.
