@@ -13,7 +13,7 @@ internal sealed class ResponseSplash : IDisposable
     private const int Segments = 14;
     private const int Sides = 8;
     private const int JetVertices = (Segments + 1) * Sides;
-    private const int DropVertices = 3 * Sides;
+    private static readonly int DropVertices = SplashDroplet.Vertices.Length;
     private readonly Vector3[] _vertices = new Vector3[Jets * JetVertices + Drops * DropVertices];
     private static readonly Vector2[] Circle = Enumerable.Range(0, Sides).Select(i =>
     {
@@ -26,10 +26,9 @@ internal sealed class ResponseSplash : IDisposable
     {
         var indices = new List<int>();
         int start = 0;
-        for (int item = 0; item < Jets + Drops; item++)
+        for (int jet = 0; jet < Jets; jet++)
         {
-            int count = item < Jets ? Segments : 2;
-            for (int row = 0; row < count; row++)
+            for (int row = 0; row < Segments; row++)
             {
                 for (int i = 0; i < Sides; i++)
                 {
@@ -41,6 +40,11 @@ internal sealed class ResponseSplash : IDisposable
                 start += Sides;
             }
             start += Sides;
+        }
+        for (int drop = 0; drop < Drops; drop++)
+        {
+            foreach (int vertex in SplashDroplet.Triangles) indices.Add(start + vertex);
+            start += DropVertices;
         }
         return indices.ToArray();
     }
@@ -144,9 +148,9 @@ internal sealed class ResponseSplash : IDisposable
         var outward = new Vector3(Mathf.Cos(index * 2.4f), 0, Mathf.Sin(index * 2.4f));
         var point = _end + outward * ((.38f + .28f * lag) * t) + Vector3.up * ((.13f + .24f * Mathf.Repeat(index * .37f, 1)) * WaterPulse.Arc(t));
         float radius = .064f * (1 - t * t) * Mathf.Clamp01(12 * t);
-        Ring(start, point - Vector3.up * radius, Vector3.up, 0);
-        Ring(start + Sides, point, Vector3.up, radius);
-        Ring(start + 2 * Sides, point + Vector3.up * radius, Vector3.up, 0);
+        var shape = SplashDroplet.Vertices;
+        for (int i = 0; i < shape.Length; i++)
+            _vertices[start + i] = point + shape[i] * radius;
     }
 
     private void Ring(int start, Vector3 point, Vector3 axis, float radius)
