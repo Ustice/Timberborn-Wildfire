@@ -51,6 +51,21 @@ within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
 the window can have other causes.
 
+## When almost every window reaches 25 ms
+
+At 60 Hz, a 33 ms interval and a 50 ms interval both count toward
+`over25`. Use `unity.severe60Hz` to count windows reaching the midpoint
+between them (2.5 refresh intervals, about 41.67 ms). A 49.9 ms interval
+counts even though it misses the literal 50 ms threshold.
+
+In a build comparison, `severity60Hz` pairs the same ticks within each
+speed. `previousOnly` and `currentOnly` count crossings of that midpoint.
+`splitToSingle` counts the subset where two intervals of 1.5 to under
+2.5 refreshes became one of 2.5 to under 3.5, with no other long intervals
+in either window. `singleToSplit` counts the reverse. The peak can rise
+even when total delay stays similar. These bands describe Unity timing
+against a fixed 60 Hz reference. Check collection gaps separately.
+
 ## Comparing the clocks before a tick
 
 At each callback, subtract accumulated Unity delta time from elapsed

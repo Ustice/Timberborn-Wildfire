@@ -286,9 +286,27 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual(result["all"], dict(count=171, medianChangeMs=-1, faster=114,
                          medianPeakChangeMs=0, previousOver25=3, currentOver25=2,
                          previousOnlyOver25=2, currentOnlyOver25=1,
-                         tickToLaterOver25=0, laterToTickOver25=0))
+                         tickToLaterOver25=0, laterToTickOver25=0,
+                         severity60Hz=dict(previous=0, current=0, previousOnly=0, currentOnly=0,
+                                           splitToSingle=0, singleToSplit=0)))
         self.assertEqual([row["count"] for row in result["bySpeed"]], [57] * 3)
         self.assertEqual([row["medianChangeMs"] for row in result["bySpeed"]], [-1, -1, 3])
+
+    def test_distinguishes_a_split_delay_from_a_higher_peak_at_the_same_tick(self):
+        # At ticks 2 and 4, two slower frames trade places with a single
+        # higher peak. Tick 5 exceeds the single-frame band. Tick 10
+        # still has two long intervals. Neither is a clean swap.
+        old = sweep({2: (25, 41.666), 4: (16, 41.667), 5: (33, 33), 7: (50,),
+                     9: (50,), 10: (33, 33), 1: (50,), 96: (50,)})
+        new = sweep({2: (16, 49.999), 4: (33, 16, 33), 5: (58.334,), 7: (33,),
+                     9: (50, 50), 10: (25, 50), 192: (50,)})
+        report = build_comparison(old, new, None)
+        expected = dict(previous=3, current=4, previousOnly=2, currentOnly=3,
+                        splitToSingle=1, singleToSplit=1)
+        self.assertEqual(report["scheduled"]["all"]["severity60Hz"], expected)
+        self.assertEqual(report["scheduled"]["bySpeed"][0]["severity60Hz"], expected)
+        self.assertEqual(report["between"]["all"]["severity60Hz"]["previous"], 1)
+        self.assertEqual(summary(new)["unity"]["severe60Hz"], 5)
 
     def test_same_tick_can_stay_slow_while_the_first_slow_frame_moves(self):
         old = sweep({2: (25, 33), 4: (16, 25), 5: (25,), 96: (16, 25)})
