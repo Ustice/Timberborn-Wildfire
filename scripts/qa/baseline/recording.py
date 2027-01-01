@@ -27,12 +27,17 @@ def verify_control(probe):
     require(files == expected, "Control must contain only the recorder")
 
 
+def checked_source(folder, local_source):
+    source = folder / "copy" / (folder.name + ".timber")
+    require((folder / "local-source").exists() == (local_source is not None), "Mismatched trial type")
+    require(digest(source) == (SOURCE if local_source is None else local_source), "Input changed")
+    return source
+
+
 def check_probe(folder, mode, local_source, sweep):
     missing = check_archive(folder)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
-    source = folder / "copy" / (folder.name + ".timber")
-    require((folder / "local-source").exists() == (local_source is not None), "Mismatched trial type")
-    require(digest(source) == (local_source or SOURCE), "Input changed")
+    checked_source(folder, local_source)
     probe = folder / "probe"
     if mode == "control":
         verify_control(probe)

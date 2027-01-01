@@ -8,7 +8,7 @@ import struct
 import zipfile
 from dataclasses import dataclass
 
-from recording import require
+from recording import checked_source, require
 
 DAWN, SHIFT, END = 417, 512, 1185
 
@@ -27,11 +27,32 @@ class FireClock:
         return (step * period - self.phase + 2) // 3
 
 
+def recorded_clock(folder):
+    """Use the same dispatch opportunities for a player and its recorder-only control."""
+    require(not (folder / "paired-ticks").exists(), "Expected the standard fire cadence")
+    seal = folder / "local-source"
+    local = seal.read_text() if seal.exists() else None
+    if local is None and not (folder / "copy").exists() and not (folder / "baseline").exists():
+        return FireClock()  # Bare timing tables carry no settlement metadata.
+    path = checked_source(folder, local)
+    return _opening_clock(path) or FireClock()
+
+
 def saved_clock(path):
-    """Read the owned snapshot header only. The archive audit still pins the complete file."""
+    """Resumed comparisons require a Wildfire snapshot even at phase zero."""
+    fire = _opening_clock(path)
+    require(fire is not None, "Expected a saved owned simulation")
+    return fire
+
+
+def _opening_clock(path):
     with zipfile.ZipFile(path) as archive:
-        runtime = json.loads(archive.read("world.json"))["Singletons"].get("WildfireRuntime")
-    require(runtime and "Snapshot" in runtime, "Expected a saved owned simulation")
+        singletons = json.loads(archive.read("world.json"))["Singletons"]
+    require(isinstance(singletons, dict), "Invalid settlement data")
+    if "WildfireRuntime" not in singletons:
+        return None
+    runtime = singletons["WildfireRuntime"]
+    require(isinstance(runtime, dict) and isinstance(runtime.get("Snapshot"), str), "Expected a saved owned simulation")
     phase = runtime.get("FirePhaseTicks")
     require(type(phase) is int and 0 <= phase < 10_000_000, "Invalid saved phase")
     header = re.match(r"WF\t2\r?\nOWNED\t([a-zA-Z0-9/+]{32})", runtime["Snapshot"])

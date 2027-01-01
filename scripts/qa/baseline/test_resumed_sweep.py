@@ -12,6 +12,8 @@ from unittest.mock import patch
 import zipfile
 
 from compare import audit_trial
+import frame_windows
+import phases
 from resumed_sweep import report
 import sweep_index
 
@@ -70,6 +72,43 @@ class ResumedSweepTests(unittest.TestCase):
             self.assertEqual(group["mediansMs"]["regularToScheduling"], 19 if group["due"] else 1)
         with self.assertRaisesRegex(ValueError, "restored GPU tick"):
             audit_trial(self.folder, "wildfire", 288, local_source=self.seal, sweep=True)
+
+    def check_automatic_clock(self, expected):
+        windows = frame_windows.read(self.folder, 288)
+        stamps = phases.read(self.folder)
+        self.assertEqual([w.tick for w in windows if w.due], [t for t in expected if t < 288])
+        self.assertEqual([i for i, r in enumerate(stamps, 1) if r["due"]], expected)
+
+    def test_standalone_readers_use_the_same_saved_phase_on_both_arms(self):
+        expected = [i for i in range(1, 289) if i % 5 in (1, 2, 4)]
+        self.check_automatic_clock(expected)
+        (self.folder / "baseline").write_text("control")
+        self.check_automatic_clock(expected)
+
+    def test_standalone_reader_rejects_unpinned_local_save_and_altered_cadence(self):
+        (self.folder / "local-source").unlink()
+        with self.assertRaisesRegex(ValueError, "Input changed"):
+            frame_windows.read(self.folder, 288)
+        (self.folder / "paired-ticks").write_text("1200")
+        with self.assertRaisesRegex(ValueError, "standard fire cadence"):
+            phases.read(self.folder)
+
+    def test_standalone_readers_distinguish_cold_world_from_missing_or_invalid_evidence(self):
+        save = self.folder / "copy/trial.timber"
+        seal = self.folder / "local-source"
+        with zipfile.ZipFile(save, "w") as archive:
+            archive.writestr("world.json", '{"Singletons":{}}')
+        with self.assertRaisesRegex(ValueError, "Input changed"):
+            frame_windows.read(self.folder, 288)
+        seal.write_text(hashlib.sha256(save.read_bytes()).hexdigest())
+        self.check_automatic_clock([i for i in range(1, 289) if i % 5 in (0, 2, 4)])
+        with self.assertRaisesRegex(ValueError, "saved owned simulation"):
+            report(self.folder)
+        with zipfile.ZipFile(save, "w") as archive:
+            archive.writestr("world.json", '{"Singletons":{"WildfireRuntime":{}}}')
+        seal.write_text(hashlib.sha256(save.read_bytes()).hexdigest())
+        with self.assertRaisesRegex(ValueError, "saved owned simulation"):
+            phases.read(self.folder)
 
     def previous(self):
         return shutil.copytree(self.folder, self.folder.parent / "previous" / self.folder.name)

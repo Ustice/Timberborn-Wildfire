@@ -8,7 +8,7 @@ from math import floor, isfinite
 from pathlib import Path
 from statistics import median
 
-from frame_clock import FireClock, intervals
+from frame_clock import FireClock, intervals, recorded_clock
 from presentation import aligned_cpu_frames
 from recording import require
 
@@ -80,7 +80,9 @@ def measure(trace, unity, end, fire=FireClock(), *, cpu=()):
     return result
 
 
-def read(folder, end, fire=FireClock()):
+def read(folder, end, fire=None):
+    if fire is None:
+        fire = recorded_clock(folder)
     trace = (folder / "native.tsv").read_text()
     cpu = ()
     if (folder / "presentation").exists():

@@ -6,7 +6,7 @@ from statistics import median
 
 import presentation
 from compare import compare_local, require
-from frame_clock import FireClock, intervals
+from frame_clock import FireClock, intervals, recorded_clock
 from frame_windows import build_comparison, paired_sweep, read as read_windows
 
 TIMINGS = ("total", "before", "regularToLate", "lateToScheduling", "after", "regularToScheduling", "buckets")
@@ -61,7 +61,9 @@ def measure(trace, stamps, fire=FireClock()):
     return result
 
 
-def read(folder, fire=FireClock()):
+def read(folder, fire=None):
+    if fire is None:
+        fire = recorded_clock(folder)
     require((folder / "tick-phases").read_text() == "1", "Expected tick phase recording")
     return measure((folder / "native.tsv").read_text(), (folder / "phases.tsv").read_text(), fire)
 

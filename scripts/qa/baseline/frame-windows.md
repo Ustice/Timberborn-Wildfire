@@ -6,6 +6,13 @@ must predate it. For one experiment at the normal three-in-five cadence
 with at most one native tick per frame, run
 `python3 -B scripts/qa/baseline/frame_windows.py TRIAL TICKS`.
 
+For a trial folder, the standalone reader checks the opening save against
+its recorded digest and uses the saved fire phase. On a recorder-only run
+this marks when Wildfire would have stepped on the same save. A fresh world
+or a pair of bare timing tables starts at phase zero. Keep the opening save
+and its `local-source` file together for resumed trials. Use
+[`resumed_sweep.py`](resumed_sweep.py) for full package and recording checks.
+
 The recorder writes two files after sampling. The stopwatch in
 `native.tsv` measures time between callbacks. A callback can move later
 in one frame and earlier in the next. In `unity.tsv` each row holds the
