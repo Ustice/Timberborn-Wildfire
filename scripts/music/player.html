@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wildfire · Listening room</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; --gold:#ffbc72; --moss:#a0d5b1; --line:#425349; --dim:#bbc9be }
+body { margin:0; background:radial-gradient(ellipse at 75% 0%,#263d33,transparent 65%),#101b18;
+ color:#fff4da; min-height:100vh; font:16px/1.45 system-ui,sans-serif }
+main { margin:auto; max-width:860px; padding:clamp(20px,5vw,48px) 22px }
+header { display:flex; align-items:center; gap:12px; font:bold 12px monospace; letter-spacing:3px; color:var(--gold) }
+header:after { content:""; flex:1; border-top:1px solid var(--line) }
+h1,h2 { font:normal clamp(38px,6.5vw,62px)/1.1 Georgia,serif; margin:24px 0 8px }
+h2 { font-size:27px; margin-top:30px }
+p { color:var(--dim); margin:6px 0 18px; font-size:15px }
+nav,section,footer { display:flex; gap:10px }
+button { background:#1c2c26; border:1px solid var(--line); color:inherit; font:inherit; text-align:left; cursor:pointer; padding:14px; border-radius:10px; flex:1 }
+button:hover { border-color:var(--gold) }
+button:focus-visible,input:focus-visible { outline:3px solid #b6ecca; outline-offset:3px }
+button[aria-pressed=true] { color:var(--gold); background:#392f24; border-color:var(--gold) }
+button small { display:block; color:var(--dim); font-size:13px; margin-top:5px }
+article { margin:20px 0; background:#0c1512; border:1px solid var(--line); padding:18px; border-radius:14px }
+aside { display:flex; gap:15px; align-items:center; flex-wrap:wrap }
+#toggle { flex:none; text-align:center; width:100px; background:var(--gold); color:#231c12; font-weight:700; padding:10px }
+output { font:14px monospace; color:var(--moss) }
+label { margin-left:auto; color:var(--dim); font-size:14px; display:flex; gap:6px; align-items:center }
+input { accent-color:var(--gold); cursor:pointer }
+#seek { margin:18px 0; width:100%; height:20px }
+section { gap:5px }
+section button { text-align:center; padding:10px 2px; font-size:14px; border-top:3px solid var(--line) }
+section button[aria-current=true] { color:#102119; background:var(--moss); border-color:var(--moss) }
+section button[aria-current=true] small { color:#1f4435 }
+footer button { color:var(--moss) }
+#note { font-size:13px; margin:14px 0 0; color:var(--dim) }
+@media(max-width:620px) {
+ header { font-size:10px; letter-spacing:2px }
+ nav { flex-direction:column; gap:6px }
+ nav button { padding:10px }
+ nav small { display:inline; margin-left:8px }
+ article { padding:12px }
+ section button { font-size:12px; min-width:0 }
+ aside { gap:8px }
+ label { margin-left:0 }
+ footer button { padding:10px }
+}
+</style>
+<main>
+<header><svg width="27" height="32" viewBox="0 0 28 34" aria-hidden="true"><path fill="currentColor" d="M13 0Q25 8 20 18Q25 16 24 10C34 26 22 34 14 33S-5 25 4 10Q4 18 9 17Q15 9 13 0"/><path fill="#1c2c26" d="M14 17Q16 22 19 25Q22 31 14 34Q5 32 9 25Z"/></svg>WILDFIRE &nbsp; / &nbsp; MUSIC STUDIES</header>
+<h1>From spark to stillness</h1>
+<p>Play a theme, then switch tracks to compare the same moment in the fire.</p>
+<nav aria-label="Themes">
+<button aria-pressed="true">Embers on the Wind<small>Mandolin &amp; low reeds</small></button>
+<button aria-pressed="false">Millrace<small>Flute &amp; hollow wood</small></button>
+<button aria-pressed="false">Smoke Over Willow Bend<small>Fiddle &amp; guitar</small></button>
+</nav>
+<article>
+<aside><button id="toggle">▶ Play</button><output>0:00 / 0:56</output>
+<label><input type="checkbox" id="hold"> Loop stage</label></aside>
+<input id="seek" aria-label="Playback position" type="range" min="0" max="56" step="0.05" value="0">
+<section aria-label="Jump to a stage">
+<button aria-current="true">Spark<small>0:00</small></button><button>Spread<small>0:10</small></button>
+<button>Building<small>0:20</small></button><button>Crisis<small>0:30</small></button><button>Relief<small>0:40</small></button>
+</section>
+<div id="note" role="status">Choose a stage to jump there. Loop it to compare arrangements.</div>
+</article>
+<h2>Workshop accident</h2>
+<p>Try either cue on its own or over a playing theme. The music dips briefly so you can hear the warning.</p>
+<footer>
+<button>▷ &nbsp; Loose Peg<small>3.2 s · A wheel slips</small></button>
+<button>▷ &nbsp; Reed Call<small>3.6 s · A worried whistle</small></button>
+</footer>
+</main>
+<script>
+const data = /*audio*/;
+const $ = s => document.querySelector(s);
+const themes = [...document.querySelectorAll("nav button")];
+const stages = [...document.querySelectorAll("section button")];
+const cues = [...document.querySelectorAll("footer button")];
+const toggle = $("#toggle"), seek = $("#seek"), hold = $("#hold");
+const durations = [56,50,50];
+let ctx, bus, ready, buffers, music, cue, index=0, position=0, anchor=0, revision=0;
+function load() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    bus = ctx.createGain();
+    bus.connect(ctx.destination);
+    ready = Promise.all(data.map(b => ctx.decodeAudioData(Uint8Array.from(atob(b),v=>v.charCodeAt(0)).buffer)))
+      .then(list => buffers = list);
+  }
+  return Promise.all([ready,ctx.resume()]);
+}
+function fail() { $("#note").textContent="Audio could not start. Open the file in a browser or use the MP3 copies."; }
+function retire(voice) {
+  if (!voice) return;
+  const now=ctx.currentTime;
+  voice.gain.gain.cancelScheduledValues(now);
+  voice.gain.gain.setValueAtTime(voice.gain.gain.value,now);
+  voice.gain.gain.linearRampToValueAtTime(0,now+.09);
+  voice.src.stop(now+.1);
+}
+// Taper only the loop copy. Leave the continuous performance untouched.
+function loopBuffer(buffer,start,end) {
+  const rate=buffer.sampleRate;
+  const copy=ctx.createBuffer(buffer.numberOfChannels,buffer.length,rate);
+  for (let c=0;c<buffer.numberOfChannels;c++) {
+    const channel=copy.getChannelData(c);
+    channel.set(buffer.getChannelData(c));
+    const ramp=Math.floor(rate*.025);
+    for (let n=0;n<ramp;n++) {
+      channel[start*rate+n]*=n/ramp;
+      channel[end*rate-1-n]*=n/ramp;
+    }
+  }
+  return copy;
+}
+function voice(i,to,offset) {
+  const src=ctx.createBufferSource(), gain=ctx.createGain();
+  if (i<3 && hold.checked) {
+    src.loopStart=stage(offset)*10;
+    src.loopEnd=stage(offset)===4?durations[i]:src.loopStart+10;
+    src.buffer=loopBuffer(buffers[i],src.loopStart,src.loopEnd);
+    src.loop=true;
+  } else src.buffer=buffers[i];
+  src.connect(gain).connect(to);
+  if (i<3) {
+    gain.gain.setValueAtTime(0,ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(.86,ctx.currentTime+.09);
+  }
+  src.start(0,offset);
+  return {src,gain};
+}
+function time() {
+  if (!music) return position;
+  const t=ctx.currentTime-anchor;
+  return music.src.loop && t>=music.src.loopEnd
+    ? music.src.loopStart+(t-music.src.loopStart)%(music.src.loopEnd-music.src.loopStart)
+    : t;
+}
+function stage(t) { return Math.min(4,Math.floor(t/10)); }
+function redraw() {
+  const t=time();
+  const clock = n => "0:"+String(Math.floor(n)).padStart(2,"0");
+  $("output").textContent=clock(t)+" / "+clock(durations[index]);
+  seek.max=durations[index];
+  seek.value=t;
+  toggle.textContent=music?"Ⅱ Pause":"▶ Play";
+  stages.forEach((b,i)=>b.setAttribute("aria-current",i===stage(t)));
+  themes.forEach((b,i)=>b.setAttribute("aria-pressed",i===index));
+}
+async function play(at) {
+  const ticket=++revision;
+  await load();
+  if (ticket!==revision) return;
+  retire(music);
+  position=at>=durations[index]?0:at;
+  anchor=ctx.currentTime-position;
+  const next=music=voice(index,bus,position);
+  next.src.onended=()=>{ if (music===next) { music=null; position=0; redraw(); } };
+  redraw();
+}
+toggle.onclick=()=>{
+  if (!music) return play(position).catch(fail);
+  revision++;
+  position=time(); retire(music); music=null; redraw();
+};
+hold.onchange=()=>{ if (music) play(time()).catch(fail); };
+themes.forEach((b,i)=>b.onclick=()=>{
+  const t=time();
+  index=i;
+  play(t>=durations[i]?40:t).catch(fail);
+});
+stages.forEach((b,i)=>b.onclick=()=>play(i*10).catch(fail));
+seek.oninput=()=>{
+  position=Number(seek.value);
+  if (music) { revision++; retire(music); music=null; }
+};
+seek.onchange=()=>play(position).catch(fail);
+cues.forEach((b,i)=>b.onclick=async()=>{
+  try {
+    await load();
+    retire(cue);
+    const current=cue=voice(i+3,ctx.destination,0);
+    cues.forEach(c=>c.setAttribute("aria-pressed",c===b));
+    bus.gain.setTargetAtTime(.28,ctx.currentTime,.035);
+    current.src.onended=()=>{
+      if (cue!==current) return;
+      b.setAttribute("aria-pressed",false);
+      bus.gain.setTargetAtTime(1,ctx.currentTime,.17);
+      cue=null;
+    };
+  } catch { fail(); }
+});
+setInterval(()=>{ if (music) redraw(); },100);
+</script>
+</html>
