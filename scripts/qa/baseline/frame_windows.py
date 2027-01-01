@@ -229,6 +229,14 @@ def scheduled_shifts(windows):
     return result
 
 
+def between_step_pacing(rows):
+    """Compare the opening callback gaps with later Unity stalls at one speed."""
+    opening = [w.callbacks[0] for w in rows[2:10] if not w.due]
+    later = [w for w in rows[10:] if not w.due]
+    return dict(openingTicks=len(opening), medianOpeningGapMs=round(median(opening), 3),
+                laterTicks=len(later), laterOver25=sum(w.peak >= 25 for w in later))
+
+
 def by_speed(windows):
     # A speed change can happen in the middle of a window on a boundary
     # tick. Include only the 95 complete windows within each speed.
@@ -238,6 +246,7 @@ def by_speed(windows):
         rows = [w for w in windows if (speed - 1) * 96 < w.tick < speed * 96]
         # Keep the full sample and also isolate ticks 3–95 after each speed starts.
         result.append(dict(speed=speed, pacing=pacing(rows), steadyPacing=steady_pacing(rows[2:]),
+                           betweenStepPacing=between_step_pacing(rows),
                            scheduledByPriorShift=scheduled_shifts(rows),
                            scheduled=summary([w for w in rows if w.due]),
                            between=summary([w for w in rows if not w.due])))

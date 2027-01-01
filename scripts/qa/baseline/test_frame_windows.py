@@ -247,6 +247,20 @@ class FrameWindowsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             by_speed(rows[:-1])
 
+    def test_between_step_pacing_keeps_opening_callback_gaps_separate_from_later_frames(self):
+        rows = sweep({3: (40,), 11: (16, 25, 30), 12: (40,), 96: (50,), 97: (40,)})
+        # At speed one only ticks 3, 6 and 8 qualify in the opening sample.
+        for tick, gap in [(1, 80), (3, 24), (4, 90), (6, 26), (8, 25), (11, 50)]:
+            old = rows[tick - 1]
+            rows[tick - 1] = Window(tick, old.due, (gap, 100), old.frames)
+        first, second, third = by_speed(rows)
+        self.assertEqual(first["betweenStepPacing"],
+                         dict(openingTicks=3, medianOpeningGapMs=25, laterTicks=34, laterOver25=1))
+        for row in (second, third):
+            self.assertEqual(row["betweenStepPacing"]["medianOpeningGapMs"], 16)
+            self.assertEqual(row["betweenStepPacing"]["laterOver25"], 0)
+            self.assertEqual(row["betweenStepPacing"]["laterTicks"], 34)
+
     def test_steady_pacing_counts_relative_spikes_at_each_speed_after_startup(self):
         # Scheduled frames outnumber the others. Only the between-step frames
         # set the reference. Exclude startup and both sides of speed changes.

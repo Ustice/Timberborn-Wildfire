@@ -27,6 +27,14 @@ sequence. Omit the final tick because it lacks a following boundary.
 The speed report also omits ticks 96 and 192, where speed changes partway
 through the window. That leaves 95 complete windows at each speed.
 
+`betweenStepPacing` helps spot differences between launches of the same
+build. It uses only ticks without a scheduled fire step. Within each speed,
+`medianOpeningGapMs` measures the median callback gap enclosing each such
+tick in positions 3–10. In positions 11–95, `laterOver25` counts complete
+windows with a Unity interval of at least 25 ms. Compare runs at the same
+speed and keep the scheduled results separate. A long opening gap alone
+doesn't identify the cause of a stall.
+
 Within `unity`, `over25` counts each window with at least one frame
 lasting 25 ms or more. The first long frame determines its group.
 
