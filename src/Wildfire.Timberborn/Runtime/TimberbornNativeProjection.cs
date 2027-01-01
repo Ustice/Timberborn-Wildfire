@@ -236,9 +236,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         internal static int CompareId(BodyCheck a, BodyCheck b) => a.Identity.Id.CompareTo(b.Identity.Id);
 
-        // Replacing facts after a serial read must also capture the newly verified owner.
-        public BlockIdentity Identity { get; } = Identity;
+        // Read this large struct in place during both binding walks.
+        public readonly BlockIdentity Identity = Identity;
         public CapturedNativeBody Facts { get; } = Facts;
+
+        // Replacing facts after a serial read must also capture the newly verified owner.
         internal BodyCheck WithVerifiedFacts(CapturedNativeBody facts) =>
             new(Identity, facts, UnownedRemnant, MatchedAtCapture);
 

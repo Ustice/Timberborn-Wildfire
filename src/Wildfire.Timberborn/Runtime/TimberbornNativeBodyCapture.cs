@@ -81,6 +81,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations,
         PlantBindings? Plant, SimpleBodyBindings? Simple)
     {
+        // The live and managed readers need only Blocks and Placement respectively.
+        public readonly NativeFootprintKey Geometry = Geometry;
         internal BindingMatch Candidate { get; } = SelectBinding(Body, Plant, Simple);
     }
 }
