@@ -18,7 +18,16 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private Spark? _spark;
     private Func<int, bool, string>? _watchWarning;
     private Func<string, string>? _localize;
-    private sealed record Spark(uint Tick, int Cell, string Message);
+    private sealed record Spark(uint Tick, int Cell, string Message, bool Workshop);
+    private Audio.ScoreEvents _scoreEvents;
+
+    // Several simulation ticks can complete between audio frames.
+    internal Audio.ScoreEvents TakeScoreEvents()
+    {
+        var pending = _scoreEvents;
+        _scoreEvents = default;
+        return pending;
+    }
     private uint? _lastNotificationTick;
     private int _lastNotificationPriority;
     private const uint RoutineUpdateInterval = 120;
@@ -52,11 +61,13 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     internal void SendLocationWarning(int cell, string message) =>
         _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, cell));
 
-    internal void ExpectNaturalIgnition(uint tick, int cell, string message) => _spark = new(tick, cell, message);
+    internal void ExpectNaturalIgnition(uint tick, int cell, string message, bool workshop = false) =>
+        _spark = new(tick, cell, message, workshop);
 
     internal void ConfigureGrid(FireGrid grid, Func<int, bool, string>? watchWarning = null,
         Func<string, string>? localize = null)
     {
+        _scoreEvents = default;
         _watchWarning = watchWarning;
         _localize = localize;
         _spark = null;
@@ -99,6 +110,8 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         if (alertEvent.Kind == TimberbornFireAlertKind.FireStarted)
         {
             _currentFireStartedCount++;
+            if (_spark is { Workshop: true } spark && spark.Tick == alertEvent.Tick && spark.Cell == alertEvent.CellIndex)
+                _scoreEvents = _scoreEvents with { Workshop = true };
             if (_currentBuildingStarts == 0) ConsiderFire(alertEvent.CellIndex, alertEvent.Tick);
         }
 
@@ -125,6 +138,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             // Prefer buildings over ordinary spread. Keep the same location
             // history, source priority and stable tie-break among buildings.
             if (_currentBuildingStarts == 0) _fires.Begin(input.Tick, building: true);
+            _scoreEvents = _scoreEvents with { Building = true };
             _currentBuildingStarts += cells.Count;
             foreach (int cell in cells) ConsiderFire(cell, input.Tick);
         }
@@ -285,6 +299,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentFuelSpentCount = 0;
         _currentMaxHeat = 0;
         _spark = null;
+        _scoreEvents = default;
         _watchWarning = null;
         _localize = null;
         _fires.Reset(null);

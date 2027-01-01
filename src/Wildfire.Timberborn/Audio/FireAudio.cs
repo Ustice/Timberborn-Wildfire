@@ -34,6 +34,8 @@ public sealed class FireAudio : IUpdatableSingleton, IUnloadableSingleton
         _wind = wind;
     }
 
+    internal int ActiveCells => _fires.ActiveCells;
+
     public void UpdateSingleton()
     {
         if (_failed) return;

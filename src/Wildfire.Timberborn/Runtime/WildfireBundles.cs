@@ -10,6 +10,8 @@ internal static class WildfireBundles
 {
     private static string? _active;
 
+    internal static string? ActiveDirectory => _active;
+
     internal static void Select(ModRepository mods)
     {
         _active = mods.EnabledMods.FirstOrDefault(m => m.Manifest.Id == WildfireReleaseSettings.ModId)

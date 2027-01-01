@@ -7,6 +7,8 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
+    internal Audio.ScoreEvents TakeScoreEvents() => _playerFireAlerts.TakeScoreEvents();
+
     internal bool SentWarningAt(uint tick) => _playerFireAlerts.SentWarningAt(tick);
 
     internal void ExpectNaturalIgnition(uint tick, int cell, NaturalIgnitionSource source)
@@ -16,7 +18,8 @@ public sealed partial class TimberbornFireRuntime
         try
         {
             string? key = source.GetComponent<LabeledEntitySpec>()?.DisplayNameLocKey;
-            _playerFireAlerts.ExpectNaturalIgnition(tick, cell, DescribeSpark(_loc, source.Kind, key));
+            _playerFireAlerts.ExpectNaturalIgnition(tick, cell, DescribeSpark(_loc, source.Kind, key),
+                source.Kind == NaturalIgnitionKind.FireUsingBuilding);
         }
         catch (Exception failure)
         {

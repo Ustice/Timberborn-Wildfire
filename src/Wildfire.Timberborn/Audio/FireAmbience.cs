@@ -9,6 +9,8 @@ internal sealed class FireAmbience
     internal const float Range = 32;
     private readonly Dictionary<int, byte> _levels = new();
 
+    internal int ActiveCells => _levels.Count;
+
     internal void Reset(ReadOnlySpan<ushort> cells)
     {
         _levels.Clear();

@@ -39,6 +39,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<ResidentExposure>().AsSingleton();
         Bind<TimberbornFireRuntime>().AsSingleton();
         Bind<Audio.FireAudio>().AsSingleton();
+        Bind<Audio.FireMusic>().AsSingleton();
         Bind<TimberbornFireRuntimeInitializer>().AsSingleton();
         Bind<TimberbornOwnedRuntimeDependencies>().AsSingleton();
         Bind<TimberbornOwnedStructureRebuildApi>().AsSingleton();

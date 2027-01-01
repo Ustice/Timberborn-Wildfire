@@ -3,6 +3,27 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void ScoreNeedsConfirmedWorkshopFlameAndKeepsBuildingStartsAcrossTicks()
+    {
+        var sink = new TimberbornPlayerFireAlertSink(new RecordingPlayerNotificationSink(), new RecordingFireLogSink());
+        sink.ConfigureGrid(new(64, 1, 1));
+        sink.BeginAlertDispatch(1);
+        sink.ExpectNaturalIgnition(1, 5, "Workshop", workshop: true);
+        sink.PublishAlert(new(4, 1, TimberbornFireAlertKind.FireStarted, 8));
+        sink.CompleteAlertDispatch(1);
+        Assert.Equal(default, sink.TakeScoreEvents());
+        sink.BeginAlertDispatch(2);
+        sink.ExpectNaturalIgnition(2, 5, "Workshop", workshop: true);
+        sink.PublishAlert(new(5, 2, TimberbornFireAlertKind.FireStarted, 8));
+        sink.CompleteAlertDispatch(2);
+        sink.BeginAlertDispatch(3);
+        sink.PublishConsequences(new(3, []) { BuildingIgnitions = [7] });
+        sink.CompleteAlertDispatch(3);
+        Assert.Equal(new Wildfire.Timberborn.Audio.ScoreEvents(true, true), sink.TakeScoreEvents());
+        Assert.Equal(default, sink.TakeScoreEvents());
+    }
+
+    [Fact]
     public void RestoredFireHasOneLocationWithoutAnIgnitionAndLetsABuildingInterrupt()
     {
         var player = new RecordingPlayerNotificationSink();
