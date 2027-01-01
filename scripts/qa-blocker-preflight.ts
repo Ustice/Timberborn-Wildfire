@@ -168,11 +168,26 @@ const rendererCountersAreZero = (tokens: StatusTokens): boolean =>
     "gpu_field_renderer_max_updated_regions",
   ].every((key) => numberToken(tokens, key) === 0);
 
-const burnDurationStayedQueued = (tokens: StatusTokens): boolean =>
-  tokens.burn_duration_proof_status === "queued" &&
-  boolToken(tokens, "burn_duration_proof_sustained_heat_complete") &&
-  tokens.burn_duration_proof_burn_start_tick === "placeholder" &&
-  tokens.burn_duration_proof_depletion_tick === "placeholder";
+const burnDurationFailure = (tokens: StatusTokens) => {
+  if (tokens.burn_duration_proof_status === "no_depletion_timeout" || boolToken(tokens, "burn_duration_proof_timed_out")) {
+    return {
+      reason: "The burn started but timed out before fuel depletion.",
+      next: "Inspect remaining fuel and heat at the timeout tick, then repeat the burn on a clean target.",
+    };
+  }
+
+  if (
+    tokens.burn_duration_proof_status === "queued" &&
+    boolToken(tokens, "burn_duration_proof_sustained_heat_complete") &&
+    tokens.burn_duration_proof_burn_start_tick === "placeholder" &&
+    tokens.burn_duration_proof_depletion_tick === "placeholder"
+  ) {
+    return {
+      reason: "Sustained heat completed without an observed burn start.",
+      next: "Check why the target did not ignite, then repeat the burn on a clean target.",
+    };
+  }
+};
 
 const activeDeltas = (tokens: StatusTokens): boolean =>
   numberToken(tokens, "last_delta_count") > 0 || numberToken(tokens, "last_delta_consumer_visual_effect_events") > 0;
@@ -183,7 +198,8 @@ export const evaluateBlockers = (tokens: StatusTokens): BlockerReport[] => {
     boolToken(tokens, "gpu_field_renderer_enabled") &&
     boolToken(tokens, "gpu_field_renderer_material_ready") &&
     boolToken(tokens, "gpu_field_renderer_surface_bound");
-  const burnDurationQueued = burnDurationStayedQueued(tokens);
+  const burnFailure = burnDurationFailure(tokens);
+  const burnStatus = burnFailure ? "blocked" : runtimeReady ? "ready" : "unknown";
   const slowPresetActive = tokens.fire_sim_preset === "slow-reactable";
   const storedGoodsProven = numberToken(tokens, "last_delta_consumer_stored_good_burn_destroyed_items") > 0;
   const explosiveStoredGoodsProven =
@@ -234,26 +250,21 @@ export const evaluateBlockers = (tokens: StatusTokens): BlockerReport[] => {
       title: "TWF-148: Gate Visual Field Renderer",
     },
     {
-      blockers: burnDurationQueued
-        ? ["Burn-duration proof completed sustained heat, but never observed burn_start or depletion."]
-        : [],
+      blockers: burnFailure ? [burnFailure.reason] : [],
       issue: 44,
-      next: burnDurationQueued
-        ? ["Create a cleaner slow-reactable burn target or fix why sustained heat does not transition to burn/depletion."]
-        : ["Run slow-reactable preset, tree stimulus, water suppression, burn-duration proof, recording, and cooldown status."],
-      status: burnDurationQueued ? "blocked" : runtimeReady ? "ready" : "unknown",
+      next: [
+        burnFailure?.next ??
+          "Run slow-reactable preset, tree stimulus, water suppression, burn-duration proof, recording, and cooldown status.",
+      ],
+      status: burnStatus,
       summary: slowPresetActive ? "Slow-reactable behavior gate; preset is active in this status." : "Slow-reactable behavior gate.",
       title: "TWF-144: Gate Slow Reactable Wildfire Tuning",
     },
     {
-      blockers: burnDurationQueued
-        ? ["Burnout/cooling proof is not proving burn start or fuel depletion."]
-        : [],
+      blockers: burnFailure ? [burnFailure.reason] : [],
       issue: 43,
-      next: burnDurationQueued
-        ? ["Add or select a reliable burn-duration fixture target, then rerun the medium burn proof."]
-        : ["Run qa-burn-duration-stimulus medium and inspect burn_start/depletion/cooling fields."],
-      status: burnDurationQueued ? "blocked" : runtimeReady ? "ready" : "unknown",
+      next: [burnFailure?.next ?? "Run qa-burn-duration-stimulus medium and inspect burn_start/depletion/cooling fields."],
+      status: burnStatus,
       summary: "Burnout/cooling proof gate.",
       title: "TWF-092: Tune Burnout Cooling Behavior",
     },

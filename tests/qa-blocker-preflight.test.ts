@@ -31,19 +31,35 @@ describe("qa-blocker-preflight", () => {
     expect(reports.find((report) => report.issue === 45)?.status).toBe("blocked");
   });
 
-  test("flags burn-duration blocker when sustained heat never starts burning", () => {
-    const reports = evaluateBlockers(
-      parseStatusTokens(
-        [
-          "runtime_loaded=true loaded_game_ready=true simulator_integrated=true",
-          "burn_duration_proof_status=queued burn_duration_proof_sustained_heat_complete=true",
-          "burn_duration_proof_burn_start_tick=placeholder burn_duration_proof_depletion_tick=placeholder",
-        ].join(" "),
-      ),
-    );
+  const burnReports = (proof: string) => {
+    const ready = "runtime_loaded=true loaded_game_ready=true simulator_integrated=true";
+    return evaluateBlockers(parseStatusTokens(`${ready} ${proof}`)).filter(({ issue }) => issue === 43 || issue === 44);
+  };
 
-    expect(reports.find((report) => report.issue === 43)?.status).toBe("blocked");
-    expect(reports.find((report) => report.issue === 44)?.status).toBe("blocked");
+  test("blocks sustained heat that never started a burn", () => {
+    const reports = burnReports(
+      "burn_duration_proof_status=queued burn_duration_proof_sustained_heat_complete=true " +
+        "burn_duration_proof_burn_start_tick=placeholder burn_duration_proof_depletion_tick=placeholder",
+    );
+    expect(reports.map(({ status }) => status)).toEqual(["blocked", "blocked"]);
+  });
+
+  test.each([
+    "burn_duration_proof_status=no_depletion_timeout burn_duration_proof_timed_out=true",
+    "burn_duration_proof_status=no_depletion_timeout",
+    "burn_duration_proof_timed_out=true",
+  ])("blocks a timeout after ignition even in a partial capture (%s)", (timeout) => {
+    const reports = burnReports(
+      `${timeout} burn_duration_proof_burn_start_tick=10 burn_duration_proof_depletion_tick=placeholder ` +
+        "burn_duration_proof_elapsed_burn_ticks=65 burn_duration_proof_timeout_ticks=64",
+    );
+    expect(reports.map(({ status }) => status)).toEqual(["blocked", "blocked"]);
+    for (const report of reports) expect(report.blockers.join(" ")).toContain("timed out");
+  });
+
+  test.each(["queued", "burning", "depleted"])("keeps %s trials runnable without a failure signal", (state) => {
+    const reports = burnReports(`burn_duration_proof_status=${state} burn_duration_proof_timed_out=false`);
+    expect(reports.map(({ status }) => status)).toEqual(["ready", "ready"]);
   });
 
   test("keeps stored-material and persistence blockers until fixture-specific proofs exist", () => {
