@@ -91,7 +91,6 @@ internal sealed class TimberbornOwnedRestoreObservation
             throw new ArgumentException("Every retained body requires exactly one state observation.");
         RetainedBodies = new PublishedRows<TimberbornInitialMaterialBody>(bodies);
         _states = readings;
-        _remnantSlots = Enumerable.Range(0, readings.Length).Where(i => readings[i].IsTreeRemnant).ToArray();
         States = new PublishedRows<TimberbornRetainedBodyObservation>(_states);
         InventoryDeclarations = TimberbornInventoryDeclarationCapture.FromOrdered(readings, static state => state.InventoryRow);
     }
@@ -106,11 +105,10 @@ internal sealed class TimberbornOwnedRestoreObservation
     // the body from a different position in the previous projection.
     internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
         Func<int, TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
-        : this(world, new TimberbornRetainedBodyObservation[world.Bodies.Count], Array.Empty<int>())
+        : this(world, new TimberbornRetainedBodyObservation[world.Bodies.Count])
     {
         var bodies = world.BodyRows;
         var roles = InventoryDeclarations.Rows;
-        List<int>? remnants = null;
         for (int i = 0; i < _states.Length; i++)
         {
             var body = bodies[i];
@@ -118,19 +116,16 @@ internal sealed class TimberbornOwnedRestoreObservation
             var state = observe(i, body, declarations);
             RequireReading(declarations, state);
             _states[i] = state;
-            if (state.IsTreeRemnant) (remnants ??= new()).Add(i);
         }
-        _remnantSlots = remnants?.ToArray() ?? Array.Empty<int>();
     }
 
     private TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
-        TimberbornRetainedBodyObservation[] states, int[] remnants)
+        TimberbornRetainedBodyObservation[] states)
     {
         CurrentWorld = world;
         RetainedBodies = world.Bodies;
         InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
         _states = states;
-        _remnantSlots = remnants;
         States = new PublishedRows<TimberbornRetainedBodyObservation>(states);
     }
 
@@ -162,16 +157,14 @@ internal sealed class TimberbornOwnedRestoreObservation
                 throw new InvalidOperationException("Rebuilt lifecycle readings differ from the projected body count.");
             var bodies = world.BodyRows;
             var roles = (world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.")).Rows;
-            List<int>? remnants = null;
             for (int i = 0; i < _states.Length; i++)
             {
                 var body = bodies[i];
                 var declarations = roles[i];
                 requireOrder(i, body, declarations);
                 RequireReading(declarations, _states[i]);
-                if (_states[i].IsTreeRemnant) (remnants ??= new()).Add(i);
             }
-            return new(world, _states, remnants?.ToArray() ?? Array.Empty<int>());
+            return new(world, _states);
         }
     }
 
@@ -181,8 +174,17 @@ internal sealed class TimberbornOwnedRestoreObservation
     // Only private storage backs the published view. Keep the collection view for retained
     // observations and read the same rows directly during settlement-wide checks.
     private readonly TimberbornRetainedBodyObservation[] _states;
-    private readonly int[] _remnantSlots;
-    internal ReadOnlySpan<int> RemnantSlots => _remnantSlots;
+    private int[]? _remnantSlots;
+    internal ReadOnlySpan<int> RemnantSlots => _remnantSlots ??= FindRemnants();
+
+    private int[] FindRemnants()
+    {
+        List<int>? slots = null;
+        for (int i = 0; i < _states.Length; i++)
+            if (_states[i].IsTreeRemnant) (slots ??= new()).Add(i);
+        return slots?.ToArray() ?? Array.Empty<int>();
+    }
+
     internal ReadOnlySpan<TimberbornRetainedBodyObservation> StateSpan => _states;
     internal IReadOnlyList<TimberbornRetainedBodyObservation> States { get; }
     internal bool SameReadings(TimberbornOwnedRestoreObservation other) => CurrentWorld.SameReadings(other.CurrentWorld) &&
@@ -196,7 +198,7 @@ internal sealed class TimberbornOwnedRestoreObservation
     internal bool SharesRemnants(TimberbornOwnedRestoreObservation other)
     {
         if (_states.Length != other._states.Length || !RemnantSlots.SequenceEqual(other.RemnantSlots)) return false;
-        foreach (int i in _remnantSlots)
+        foreach (int i in RemnantSlots)
             if (!ReferenceEquals(_states[i], other._states[i]) ||
                 !ReferenceEquals(RetainedBodies[i], other.RetainedBodies[i])) return false;
         return true;
@@ -249,6 +251,9 @@ internal sealed class TimberbornOwnedRestoreObservation
             if (nextChange < changed.Count && changed[nextChange].EntityId == prior.EntityId)
                 return MaterialLayoutChange.Harvest;
         }
+        // Every owner matched its exclusion, including deaths that stayed
+        // standing. Only the positions carry over. Stock still needs fresh evidence.
+        other._remnantSlots ??= _remnantSlots;
         if (carrySupport)
         {
 #if WILDFIRE_VERIFY_PROJECTION

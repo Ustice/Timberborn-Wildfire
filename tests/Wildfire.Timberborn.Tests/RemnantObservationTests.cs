@@ -123,6 +123,22 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void MatchingLayoutSharesOnlyTheRemnantPositionsEvenWhenStockEvidenceIsNew()
+    {
+        var world = ObserveBodies([Tree(A, 3), Tree(B, 4)]).CurrentWorld;
+        TimberbornOwnedRestoreObservation Read() => new(world, (body, roles) => body.EntityId == A
+            ? new(roles, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, null, false, true, false)
+            : new(roles, null, false, true, null, false, false, false));
+
+        var previous = Read();
+        Assert.Equal([0], previous.RemnantSlots.ToArray());
+        var next = Read();
+        Assert.Equal(MaterialLayoutChange.None, previous.CompareLayout(next, new()));
+        Assert.True(previous.RemnantSlots == next.RemnantSlots);
+        Assert.False(previous.SharesRemnants(next));
+    }
+
+    [Fact]
     public void MovingTheOnlyRemnantToAnotherOwnerInvalidatesReuse()
     {
         var world = ObserveBodies([Tree(A, 3), Tree(B, 4), Tree(C, 5)]).CurrentWorld;
@@ -133,8 +149,10 @@ public sealed partial class OwnedWorldAdvancementTests
 
         var first = Read(A);
         var last = Read(C);
+        Assert.Equal([0], first.RemnantSlots.ToArray());
+        Assert.Equal(MaterialLayoutChange.Lifecycle, first.CompareLayout(last, new()));
+        Assert.Equal([2], last.RemnantSlots.ToArray());
         Assert.False(first.SharesRemnants(last));
         Assert.False(last.SharesRemnants(first));
-        Assert.Equal(MaterialLayoutChange.Lifecycle, first.CompareLayout(last, new()));
     }
 }
