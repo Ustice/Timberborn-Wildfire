@@ -149,8 +149,8 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         if (_done) Application.Quit();
     }
 
-    // A stall can precede the update that catches up. Preserve both gaps
-    // on rejection without adding any measurements to a valid recording.
+    // Catch-up can span several updates. Look back only on rejection,
+    // using the same timestamps and collection counts as a valid run.
     private InvalidDataException MultipleTicks(long now)
     {
         const string message = "Multiple native ticks in one update";
@@ -163,8 +163,18 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         if (_count < 2) return new($"{message} {detail}");
         var prior = _samples[_count - 2];
         double previous = (last.Time - prior.Time) * 1000d / Stopwatch.Frequency;
+        detail += FormattableString.Invariant(
+            $" previous_ms={previous:F3} previous_collections={last.Gc - prior.Gc}");
+
+        int peak = 1;
+        for (int i = 2; i < _count; i++)
+            if (Interval(i) > Interval(peak)) peak = i;
+        double longest = Interval(peak) * 1000d / Stopwatch.Frequency;
+        int collected = _samples[peak].Gc - _samples[peak - 1].Gc;
         return new(FormattableString.Invariant(
-            $"{message} {detail} previous_ms={previous:F3} previous_collections={last.Gc - prior.Gc}"));
+            $"{message} {detail} prior_peak_ms={longest:F3} updates_ago={_count - peak} peak_collections={collected}"));
+
+        long Interval(int i) => _samples[i].Time - _samples[i - 1].Time;
     }
 
     private void WritePopulation()
