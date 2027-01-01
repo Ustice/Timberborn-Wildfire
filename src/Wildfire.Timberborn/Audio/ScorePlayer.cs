@@ -107,7 +107,9 @@ internal sealed class ScorePlayer : IDisposable
         _paused = paused;
         foreach (var voice in _voices)
             if (paused) voice.Pause(); else voice.UnPause();
-        if (paused) RestoreNative();
+        if (!paused) return;
+        RestoreNative();
+        _blend = 0;
     }
 
     public void Dispose()

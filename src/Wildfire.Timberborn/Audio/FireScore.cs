@@ -21,6 +21,7 @@ internal sealed class FireScore
 
         if (cells == 0 && !events.Building)
         {
+            _holding = 0;
             _quiet += elapsed;
             if (_quiet >= 2 && Current < Passage.Relief)
             {
@@ -31,9 +32,18 @@ internal sealed class FireScore
         }
 
         _quiet = 0;
-        var target = cells >= 20 ? Passage.Crisis :
-            _building > 0 ? Passage.Building : cells >= 4 ? Passage.Spread : Passage.Spark;
-        if (target < Current && Current < Passage.Relief && (_holding += elapsed) < 3) return sting;
+        var target = cells switch
+        {
+            >= 20 => Passage.Crisis,
+            _ when _building > 0 => Passage.Building,
+            >= 4 => Passage.Spread,
+            _ => Passage.Spark
+        };
+        if (target < Current && Current < Passage.Relief)
+        {
+            _holding += elapsed;
+            if (_holding < 3) return sting;
+        }
         _holding = 0;
         Current = target;
         return sting;
