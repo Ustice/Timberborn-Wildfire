@@ -2,14 +2,25 @@ using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Mapping;
 
-// Native fields are mostly dry. Each snapshot owns its values. An offset table
+// Native fields are mostly dry. Each snapshot owns its values. A directory
 // can be shared until a new block needs a slot. Never retain past snapshots.
 internal sealed class FieldReadings
 {
-    private const int Shift = 3;
-    private const int Width = 1 << Shift;
-    private const int Mask = Width - 1;
-    private int[]? _offsets;
+    // Four floats per block keep scattered banks compact. Each directory entry
+    // stores a block number, with zero reserved for dry sites. Widen blocks on
+    // large stacked fields so even a full flood fits in the same directory.
+    private static int BlockShift(int length)
+    {
+        int shift = 2;
+        while (length > ((long)ushort.MaxValue << shift)) shift++;
+        return shift;
+    }
+
+    private readonly int _shift;
+    private int Width => 1 << _shift;
+    private int Mask => Width - 1;
+    private int BlockCount => (Length + Mask) >> _shift;
+    private ushort[]? _directory;
     private bool _shared;
     private float[] _values;
     private int _used;
@@ -30,12 +41,13 @@ internal sealed class FieldReadings
 
     internal Layout NextLayout => new(this);
     internal int Length { get; }
-    internal int ReservedSlots => _offsets is null ? Length : _used - Width;
+    internal int ReservedSlots => _directory is null ? Length : _used - Width;
 
     // Full captures can reorder or overwrite entries during validation.
     internal FieldReadings(int length)
     {
         Length = length;
+        _shift = BlockShift(length);
         _values = new float[length];
     }
 
@@ -43,7 +55,7 @@ internal sealed class FieldReadings
     // reading. The plan never retains the previous values or snapshot.
     internal readonly struct Layout
     {
-        private readonly int[]? _offsets;
+        private readonly ushort[]? _directory;
         private readonly int _used;
         private readonly int _length;
         private readonly int _capacity;
@@ -53,21 +65,22 @@ internal sealed class FieldReadings
         {
             _length = previous.Length;
             if (previous._writes > _length / 2) return; // Dense, including a full capture.
-            _used = Width;
+            int width = previous.Width;
+            _used = width;
             var packed = previous._packed ?? new Packing(previous._writes, previous.ReservedSlots);
-            if (previous._offsets is not null && packed.Fits(previous))
+            if (previous._directory is not null && packed.Fits(previous))
             {
                 _packed = packed;
-                _offsets = previous._offsets;
+                _directory = previous._directory;
                 previous._shared = true;
                 _used = previous._used;
             }
-            int blocks = (_length + Mask) >> Shift;
+            int blocks = previous.BlockCount;
             // A dense field with few writes needs at most one block per
             // write. For an existing sparse layout keep one step of slack
             // so a briefly dry bank can refill without a map-sized resize.
-            int estimate = previous._offsets is null ? Math.Max(1, previous._writes) : previous._used / Width;
-            _capacity = (1 + Math.Min(blocks, estimate + estimate / 16)) * Width;
+            int estimate = previous._directory is null ? Math.Max(1, previous._writes) : previous._used >> previous._shift;
+            _capacity = (1 + Math.Min(blocks, estimate + estimate / 16)) * width;
         }
 
         // On the first trace of contamination or overflow leave room for
@@ -75,20 +88,23 @@ internal sealed class FieldReadings
         internal Layout(int length) : this()
         {
             _length = length;
-            _used = Width;
-            _capacity = (1 + Math.Min(64, (length + Mask) >> Shift)) * Width;
+            int shift = BlockShift(length);
+            int width = 1 << shift;
+            _used = width;
+            int blocks = (Math.Min(512, length) + width - 1) >> shift;
+            _capacity = (1 + blocks) * width;
         }
 
         internal FieldReadings Allocate() => _used == 0 ? new(_length)
-            : new(_length, _offsets, _used, _capacity, _packed);
+            : new(_length, _directory, _used, _capacity, _packed);
     }
 
-    // Offset zero always refers to an untouched block of default readings.
-    private FieldReadings(int length, int[]? offsets, int used, int capacity, Packing? packed)
+    private FieldReadings(int length, ushort[]? directory, int used, int capacity, Packing? packed)
     {
         Length = length;
-        _offsets = offsets ?? new int[(length + Mask) >> Shift];
-        _shared = offsets is not null;
+        _shift = BlockShift(length);
+        _directory = directory ?? new ushort[BlockCount];
+        _shared = directory is not null;
         _used = used;
         _packed = packed;
         _values = new float[capacity];
@@ -97,27 +113,28 @@ internal sealed class FieldReadings
     internal float this[int index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => _offsets is null ? _values[index] : _values[_offsets[index >> Shift] + (index & Mask)];
+        get => _directory is null ? _values[index] : _values[(_directory[index >> _shift] << _shift) + (index & Mask)];
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set
         {
             _writes++;
-            if (_offsets is null)
+            if (_directory is null)
             {
                 _values[index] = value;
                 return;
             }
-            int block = index >> Shift;
-            int start = _offsets[block];
+            int slot = index >> _shift;
+            int start = _directory[slot] << _shift;
             if (start == 0)
             {
-                if (_used == _values.Length) Grow(_offsets.Length);
+                if (_used == _values.Length) Grow(_directory.Length);
                 if (_shared)
                 {
-                    _offsets = (int[])_offsets.Clone();
+                    _directory = (ushort[])_directory.Clone();
                     _shared = false;
                 }
-                _offsets[block] = start = _used;
+                start = _used;
+                _directory[slot] = checked((ushort)(start >> _shift));
                 _used += Width;
             }
             _values[start + (index & Mask)] = value;
@@ -137,7 +154,7 @@ internal sealed class FieldReadings
     // shore. Both signs of zero are dry. Every positive film counts.
     internal int NextNonzero(int index)
     {
-        if (_offsets is null)
+        if (_directory is null)
         {
             while (index < Length && _values[index] == 0) index++;
             return index;
@@ -145,14 +162,19 @@ internal sealed class FieldReadings
         if (_used == Width) return Length;
         while (index < Length)
         {
-            int start = _offsets[index >> Shift];
-            int end = Math.Min((index | Mask) + 1, Length);
-            if (start != 0)
+            int block = _directory[index >> _shift];
+            if (block == 0)
             {
-                for (int i = index; i < end; i++)
-                    if (_values[start + (i & Mask)] != 0) return i;
+                index = (index | Mask) + 1;
+                continue;
             }
-            index = end;
+            int start = block << _shift;
+            do
+            {
+                if (_values[start + (index & Mask)] != 0) return index;
+                index++;
+            }
+            while ((index & Mask) != 0 && index < Length);
         }
         return Length;
     }
