@@ -246,8 +246,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal NativeComponentOwner OwnerCache { get; } = Identity.Intake is null && Facts.Candidate != BindingMatch.None
             ? NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block) : default;
-        internal BindingMatch Candidate { get; } = Identity.Intake is null
-            ? AdmittedBinding(Facts.Candidate, Identity.Reason, UnownedRemnant) : BindingMatch.None;
+
+        // Both captured IDs are immutable. Workers still check the live ID on every visit.
+        internal BindingMatch Candidate { get; } =
+            Identity.Intake is null && Identity.Id == Facts.Body.EntityId
+                ? AdmittedBinding(Facts.Candidate, Identity.Reason, UnownedRemnant) : BindingMatch.None;
+
         internal EntityComponent Entity => Identity.Entity;
         internal BlockObject Block => Identity.Block;
         internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;

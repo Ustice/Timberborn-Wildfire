@@ -154,6 +154,14 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         var first = Refresh(unclassified);
         Assert.Equal(supported, Bound(first));
 
+        // The same entity and block cannot authorize another material owner's facts.
+        var candidate = type.GetProperty("Candidate", flags)!;
+        Assert.Equal("Plant", candidate.GetValue(first)!.ToString());
+        var other = Activator.CreateInstance(provider.GetNestedType("BlockIdentity", BindingFlags.NonPublic)!,
+            f.Entity, block, Guid.NewGuid(), null, null)!;
+        var mismatched = Activator.CreateInstance(type, other, f.CaptureFacts(), false, true)!;
+        Assert.Equal("None", candidate.GetValue(mismatched)!.ToString());
+
         // Same entities and component order, but a new shared cache. Both
         // native lookups must resolve again before replacing the proof.
         f.BindComponents();

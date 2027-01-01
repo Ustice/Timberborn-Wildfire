@@ -144,7 +144,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (check.Facts.Plant is not { } plant) continue;
                 if (match == BindingMatch.HarvestedTree)
                 {
-                    if (plant.MatchesLiveRemnant(check.Facts)) live[index] = match;
+                    if (plant.MatchesLiveRemnant()) live[index] = match;
                     continue;
                 }
                 if (!plant.Template!.Matches(plant)) continue;
@@ -190,7 +190,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // the registry entry again and read the current stock and leftover model.
     private bool MatchesReadmittedStump(BodyCheck check) =>
         check.Facts.Plant is { } plant && ManagedPlantMatches(check, plant, registered: false) &&
-        LiveBlockMatches(check) && plant.MatchesLiveRemnant(check.Facts);
+        LiveBlockMatches(check) && plant.MatchesLiveRemnant();
 
     // Workers read managed dictionaries, cache references, component lists,
     // named yields and stock. They cannot use Unity truthiness, component lookup
@@ -199,7 +199,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var entity = check.Entity;
         return (registered || ReferenceEquals(_entities.GetEntity(check.Identity.Id), entity)) &&
-            entity.EntityId == check.Facts.Body.EntityId && entity.EntityId == check.Identity.Id &&
+            entity.EntityId == check.Identity.Id &&
             components.Matches(entity.AllComponents) && check.OwnerCache.Owns(entity) &&
             check.OwnerCache.Owns(check.Block) && check.Facts.Geometry.Placement.Equals(check.Block.Placement);
     }
