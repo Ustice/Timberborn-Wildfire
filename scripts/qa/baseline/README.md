@@ -230,9 +230,25 @@ paired differences and slow frame counts.
 
 ### How much work can fit in a tick?
 
-Use the same pinned, paused local save as the speed comparison. These
-two recorder-only runs inject delays and cannot serve as vanilla controls.
-Neither loads Wildfire gameplay.
+Use the same pinned, paused save as the speed comparison. The recorder
+adds synthetic work without loading Wildfire. Keep these trials separate
+from ordinary controls.
+
+To compare within one launch, run `bun scripts/qa/baseline/play.ts control budget-pairs`
+and then `python3 -B scripts/qa/baseline/budget.py TRIAL`. Each block of
+16 ticks tests eight delays in both directions. Each mirrored pair spends
+the same total time at once or in 2 ms slices. The order for each delay
+reverses in the next block. Pairs spanning a speed boundary are omitted.
+Changes in population or work status between endpoints count as `excluded`.
+
+For each speed and delay, `singleOnly`, `spreadOnly` and `both` count pairs
+with a Unity frame of at least 25 ms anywhere in the respective windows.
+Positive `medianPeakSavingMs` favors slicing. The 0 and 2 ms pairs do
+identical work. Check those for timing noise before attributing differences
+to scheduling. The experiment measures frame budget only. Real native
+reads must still agree at the same simulation step.
+
+To repeat the **same ticks** across two launches instead, run
 
 ```sh
 bun scripts/qa/baseline/play.ts control budget

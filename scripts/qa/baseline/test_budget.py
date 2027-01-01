@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from budget import add_frame_timing, measure, plan
+from budget import add_frame_timing, measure, paired_results, paired_spread, plan
 from frame_windows import Window
 from compare import audit
 
@@ -78,3 +78,40 @@ class BudgetTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Synthetic delays"):
                     audit(folder, "control")
                 (folder / file).unlink()
+
+    def test_mirrors_trade_the_same_delay_and_reverse_order_within_each_speed(self):
+        for first in range(1, 289, 96):
+            counts = {}
+            for start in range(first, first + 96, 16):
+                for i in range(8):
+                    a, b = start + i, start + 15 - i
+                    self.assertNotEqual(paired_spread(a), paired_spread(b))
+                    ms = sum(plan(a, paired_spread(a)))
+                    self.assertEqual(ms, sum(plan(b, paired_spread(b))))
+                    counts.setdefault(ms, []).append(paired_spread(a))
+            self.assertEqual(sorted(counts), list(range(0, 16, 2)))
+            self.assertTrue(all(len(group) == 6 and sum(group) == 3 for group in counts.values()))
+
+    def test_pair_whole_windows_with_their_mirror_only_under_matching_conditions(self):
+        # Opposite ends of each 16-tick block get the same dose. Neutral
+        # controls still report differences when both costs are zero.
+        frames = [Window(t, False, (16,), (16, 33 if t in (1, 2, 3, 15, 81) else 16)) for t in range(1, 288)]
+        roster = [(23, 5, 0)] * 289
+        working = dict.fromkeys(range(289), 1)
+        def rows():
+            return paired_results(frames, roster, working)
+        results = rows()
+        self.assertEqual(sum(r["pairs"] for r in results), 141)
+        first = {r["target"]: r for r in results if r["speed"] == 1}
+        self.assertFalse(paired_spread(1))
+        self.assertEqual(first[0]["singleOnly"], 1)
+        self.assertEqual(first[6]["both"], 1)
+        self.assertEqual(first[12]["spreadOnly"], 1)
+        self.assertEqual(sum(r["singleOnly"] for r in results), 1)
+        roster[2] = (24, 5, 0)
+        working[16] = 0
+        self.assertEqual(sum(r["pairs"] for r in rows()), 139)
+        self.assertEqual(sum(r["excluded"] for r in rows()), 2)
+        frames[0] = frames[1]
+        with self.assertRaisesRegex(ValueError, "alignment"):
+            rows()
