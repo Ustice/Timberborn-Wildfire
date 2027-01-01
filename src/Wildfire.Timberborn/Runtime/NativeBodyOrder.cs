@@ -77,10 +77,24 @@ internal sealed class NativeBodyOrder
         int retained = 0;
         foreach (int entry in positions)
             if (entry != 0) positions[retained++] = entry - 1;
-        if (count > 1)
-            Array.Sort(arrivals, 0, count, Comparer<int>.Create((a, b) => compare(rows[a], rows[b])));
-        for (int i = positions.Length - 1; count > 0; i--)
-            positions[i] = retained > 0 && compare(rows[positions[retained - 1]], rows[arrivals[count - 1]]) > 0
-                ? positions[--retained] : arrivals[--count];
+        if (count == 0) return;
+
+        var byOwner = Comparer<int>.Create((a, b) => compare(rows[a], rows[b]));
+        if (count > 1) Array.Sort(arrivals, 0, count, byOwner);
+
+        // Insert largest first. Each sorted run moves once, leaving a gap
+        // for the current arrival and all the smaller ones still to come.
+        for (; count > 0; count--)
+        {
+            int arrival = arrivals[count - 1];
+            if (retained > 0 && byOwner.Compare(positions[retained - 1], arrival) > 0)
+            {
+                int found = Array.BinarySearch(positions, 0, retained - 1, arrival, byOwner);
+                int start = found < 0 ? ~found : found;
+                Array.Copy(positions, start, positions, start + count, retained - start);
+                retained = start;
+            }
+            positions[retained + count - 1] = arrival;
+        }
     }
 }

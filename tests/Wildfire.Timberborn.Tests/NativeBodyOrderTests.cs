@@ -44,20 +44,22 @@ public sealed class NativeBodyOrderTests
         Verify(original, published, order);
     }
 
-    [Fact]
-    public void HarvestBeforeManySurvivorsDoesNotResortThem()
+    [Theory]
+    [InlineData(5000, 10)]
+    [InlineData(-1, 20)]
+    public void HarvestAndPlantingAvoidComparingEverySurvivor(int arrival, int limit)
     {
         var original = Enumerable.Range(0, 4100).Select(i => new Row((i * 17) % 4100, 1)).ToList();
         var (prior, order) = NativeBodyOrder.Sort(original, Compare);
         var rows = original.Skip(1).ToList();
-        rows.Add(new(5000, 2));
+        rows.Add(new(arrival, 2));
         var alignment = new NativeBodyAlignment(order.ReadOrder);
         for (int i = 0; i < rows.Count - 1; i++)
             alignment.Confirm(i, alignment.Find(i, prior, rows[i], static row => row));
 
         int comparisons = 0;
         var (result, next) = order.Rebuild(rows, prior, alignment, (a, b) => { comparisons++; return Compare(a, b); });
-        Assert.True(comparisons < 10);
+        Assert.True(comparisons < limit, $"Compared {comparisons} owner pairs.");
         Verify(rows, result, next);
         Verify(original, prior, order);
     }
