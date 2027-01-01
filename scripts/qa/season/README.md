@@ -2339,6 +2339,12 @@ trial ID as the parent for `run` and `stop` (contaminated smoke), then
 Pausing the wheel can send its workers onto the road under test. Both runs
 must keep the same crew assigned to the wheel. Their movements may differ.
 
+For street and vertical plume runs, keep `player-dispatch.tsv`. Check each
+completion against the opening fire phase, including steps before the
+first smoke reading. The last sample must match the last dispatch and
+the saved settlement time and fire phase. On a warehouse reload, check
+the remaining steps again from the phase saved during the pulse.
+
 For vertical airflow, run `fan.ts <wheel-trial> updraft` to select **Blow
 smoke upward** and save while paused. Run `reload-updraft` and `reload-level`
 from that same updraft trial. Only the level control switches back. Compare

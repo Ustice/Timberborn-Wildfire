@@ -5,11 +5,11 @@ import re
 from pathlib import Path
 import sys
 
-from check import require
+from check import player_steps, require
 from deck import at
 from district_weather import match_plume_wind
 from fan_circuit import check_strokes, check_wire, circuit
-from fan_drive import audit_shortage, saved_drive, street_drive
+from fan_drive import audit_shortage, check_plume_clock, saved_drive, street_drive
 from rebuild import read_save, world
 from saved_stock import stock
 from traffic import audit as audit_traffic, logs_in_transit, street_exposure, street_passages, windows
@@ -72,8 +72,7 @@ def records(log, first="sample"):
 FIRE_CIRCUITS = {"auto-fire", "high-fire", "fixed-fire", "pulse-fire"}
 
 
-def direction_drive(save, upward):
-    _, entities = world(save)
+def direction_drive(entities, upward):
     drive = street_drive(entities)
     fan = entities[drive.original_fan]["Components"]["Wildfire.SmokeFan"]
     require(fan["Updraft"] is upward, "Wrong saved fan direction")
@@ -105,11 +104,17 @@ def audit(trial, source):
     require("SEASON failed" not in log and "Exception:" not in log, "Native failure")
     if mode in ("updraft", "reload-level", "reload-updraft"):
         setup = mode == "updraft"
-        opening = direction_drive(source, not setup)
+        start, opening = read_save(source)
         saved = trial / ("vertical.timber" if setup else "after.timber")
-        require(direction_drive(saved, mode != "reload-level") == opening, "Changed wheel crew, drive or credit")
+        end, closing = read_save(saved)
+        drive = direction_drive(opening, not setup)
+        require(direction_drive(closing, mode != "reload-level") == drive, "Changed wheel crew, drive or credit")
         require((trial / "direction.png").is_file(), "Missing fan direction view")
-        return dict(fraction=opening.credit) if setup else plume(list(records(log, "plume")))
+        if setup:
+            return dict(fraction=drive.credit)
+        result = plume(list(records(log, "plume")))
+        check_plume_clock(start, end, player_steps(trial), result["ticks"])
+        return result
     if mode == "blocked":
         require("FAN blocked power=1000 warning=True" in log.splitlines(), "No warning under load")
     if mode in ("wheel", "blocked"):
@@ -145,7 +150,7 @@ def audit_street(trial, source, mode, log):
         fire_lane = 70
     fire = fire_lane is not None
     require(wired or fire or mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
-    _, opening = world(source)
+    opened, opening = read_save(source)
     start = street_drive(opening, wired=wired)
     parked_credit = start.credit if fire_lane == 69 else None
     initial = 0 if parked_credit is not None else start.credit
@@ -167,6 +172,7 @@ def audit_street(trial, source, mode, log):
     grade = 0 if fire or mode.endswith("-clean") else 5
     wide = mode.endswith("-wide")
     samples = list(records(log))
+    check_plume_clock(opened, singletons, player_steps(trial), [row["tick"] for row in samples])
     result = score(samples, any(shaft) if wired else powered, grade, wide=wide, shaft=shaft, fire_lane=fire_lane)
     if fire:
         source_rows = list(records(log, "fire"))

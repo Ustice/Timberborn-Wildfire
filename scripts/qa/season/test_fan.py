@@ -6,6 +6,7 @@ from zipfile import ZipFile
 
 from fan import compare, compare_direction, compare_warehouse, passages, plume, warehouse_fire, records, score, windows
 from fan_circuit import check_strokes, check_wire, circuit
+from fan_fixture import dispatches, state
 
 
 class DirectionTest(TestCase):
@@ -241,7 +242,7 @@ class FanTest(TestCase):
     def test_compare_checks_reload_and_same_package_and_colony(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            def save(path, stopped=False, wheel_paused=False, operator="worker"):
+            def save(path, stopped=False, wheel_paused=False, operator="worker", *, opening=False):
                 entities = [
                     {"Template": "LargePowerWheel.IronTeeth", "Id": "wheel",
                      "Components": {"PausableBuilding": {"Paused": wheel_paused}}},
@@ -254,16 +255,18 @@ class FanTest(TestCase):
                 for x, y in [(69, 58), (70, 58), (71, 58), (72, 58), (70, 59), (70, 60)]:
                     pos = {"X": x, "Y": y, "Z": 16}
                     entities.append({"Template": "Path", "Id": f"{x},{y}", "Components": {"BlockObject": {"Coordinates": pos}}})
+                # 34 fire completions in 57 native updates leave a fifth of a step.
+                clock = state(0, 6, 0) if opening else state(57, 40, 2_000_000)
                 with ZipFile(path, "w") as archive:
-                    archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": {"WildfireRuntime": {}}}))
-            save(root / "wheel.timber")
+                    archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": clock}))
+            save(root / "wheel.timber", opening=True)
             data = (root / "wheel.timber").read_bytes()
             run, stop = root / "run", root / "stop"
             for trial in run, stop:
                 (trial / "copy").mkdir(parents=True)
                 (trial / "copy" / (trial.name + ".timber")).write_bytes(data)
                 save(trial / "after.timber", stopped=trial == stop)
-                (trial / "player-dispatch.tsv").write_text("".join(f"{3*i}\t{i}\n" for i in range(7, 41)))
+                (trial / "player-dispatch.tsv").write_text(dispatches(6, 34))
                 (trial / "wind.tsv").write_text("".join(f"{i}\t1\t0\t0.6\n" for i in range(7, 41)))
                 (trial / "fan").write_text(trial.name)
                 (trial / "steam-build.json").write_text('{"build":"same"}')
@@ -271,6 +274,13 @@ class FanTest(TestCase):
                 (trial / "game.log").write_text("FAN start credit=125 rotor=(1,2,3)\n" +
                                                 self.log(1000 if trial == run else 0))
             self.assertEqual(set(compare(run, stop)), {"run", "stop"})
+            # Both runs still agree with each other if the same warmup step is early.
+            for trial in run, stop:
+                (trial / "player-dispatch.tsv").write_text(dispatches(6, 34).replace("2\t7\n", "1\t7\n", 1))
+            with self.assertRaisesRegex(ValueError, "Mistimed"):
+                compare(run, stop)
+            for trial in run, stop:
+                (trial / "player-dispatch.tsv").write_text(dispatches(6, 34))
             after = stop / "after.timber"
             save(after, stopped=True, wheel_paused=True)
             with self.assertRaisesRegex(ValueError, "wheel state"):
