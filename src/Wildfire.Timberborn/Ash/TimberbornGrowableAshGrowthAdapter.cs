@@ -13,6 +13,9 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
     private readonly IBlockService _blocks;
     private readonly MapIndexService _indices;
     private readonly IThreadSafeColumnTerrainMap _columns;
+    private readonly List<Candidate> _pending = new();
+    private readonly HashSet<Growable> _seen = new(NativeReference<Growable>.Instance);
+
     internal TimberbornGrowableAshGrowthAdapter(IBlockService blocks, MapIndexService indices, IThreadSafeColumnTerrainMap columns) =>
         (_blocks, _indices, _columns) = (blocks ?? throw new ArgumentNullException(nameof(blocks)),
             indices ?? throw new ArgumentNullException(nameof(indices)), columns ?? throw new ArgumentNullException(nameof(columns)));
@@ -29,8 +32,22 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
     internal PreparedGrowth Prepare(FireGrid grid, float elapsedDays, IReadOnlyList<TimberbornAshGrowthBonusRequest> requests)
     {
         TimberbornAshGrowthRate.Validate(elapsedDays, 1, 1);
-        var candidates = new List<Candidate>();
-        HashSet<Growable>? seen = null;
+        // CaptureAtRest excludes another preparation. Only the exact snapshot
+        // crosses into the mutation phase, never the reusable work buffers.
+        try
+        {
+            Collect(grid, elapsedDays, requests);
+            return new(this, elapsedDays, _pending.ToArray());
+        }
+        finally
+        {
+            _pending.Clear();
+            _seen.Clear();
+        }
+    }
+
+    private void Collect(FireGrid grid, float elapsedDays, IReadOnlyList<TimberbornAshGrowthBonusRequest> requests)
+    {
         foreach (var request in requests)
         {
             if (request.Quality != WildfireAshQuality.Fertile || request.Strength <= 0 || request.Strength > TimberbornAshFieldService.MaxStrength)
@@ -54,13 +71,11 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
                     throw new InvalidOperationException("Ash growth candidate lacks a native identity.");
                 // Keep the first eligible request in field order, even if the
                 // block lookup returns the same plant more than once.
-                seen ??= new(NativeReference<Growable>.Instance);
-                if (!seen.Add(growable)) continue;
-                candidates.Add(new(growable, body, entity, entity.EntityId, coordinates, column,
+                if (!_seen.Add(growable)) continue;
+                _pending.Add(new(growable, body, entity, entity.EntityId, coordinates, column,
                     duration, request.GrowthMultiplier));
             }
         }
-        return new(this, elapsedDays, candidates.ToArray());
     }
 
     // Earlier growth callbacks can replace a plant in the same cell.
@@ -72,7 +87,7 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
         return false;
     }
 
-    internal sealed record Candidate(Growable Growable, BlockObject Body, EntityComponent Entity, Guid Id,
+    internal readonly record struct Candidate(Growable Growable, BlockObject Body, EntityComponent Entity, Guid Id,
         Vector3Int Coordinates, int SoilColumn, float Duration, float Multiplier);
 
     internal sealed class PreparedGrowth
@@ -90,7 +105,7 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
             if (_used) throw new InvalidOperationException("An ash growth interval cannot be replayed.");
             _used = true;
             int applied = 0;
-            foreach (var candidate in _candidates)
+            foreach (ref readonly var candidate in _candidates.AsSpan())
             {
                 var entity = candidate.Entity;
                 if (entity.Deleted || !entity.Initialized || !entity) continue;
@@ -110,7 +125,7 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
             return new(_candidates.Length, applied, 0, _candidates.Length - applied);
         }
 
-        private bool StillAtSoilBase(Candidate candidate) =>
+        private bool StillAtSoilBase(in Candidate candidate) =>
             ReferenceEquals(candidate.Growable.GetComponent<BlockObject>(), candidate.Body) &&
             _source.TrySoilColumn(candidate.Body, candidate.Coordinates, out int column) && column == candidate.SoilColumn;
     }

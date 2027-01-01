@@ -84,6 +84,43 @@ public sealed class NativeAshGrowthMappingTests
     }
 
     [Fact]
+    public void FailedPreparationLeavesNeitherCandidatesNorDuplicateSuppressionForTheNextTick()
+    {
+        var f = new NativeAshGrowthFixture();
+        var (blocks, _, _) = Blocks(f);
+        var adapter = Adapter(f, blocks);
+        object Prepare(params int[] cells) => f.Call(adapter, "Prepare", new FireGrid(1, 1, 4), .01f, Requests(f, cells))!;
+        int Count(object plan) => (int)f.Get(f.Call(plan, "Apply")!, "CandidateGrowableCount")!;
+
+        var both = Prepare(3, 1);
+        var failure = Assert.Throws<TargetInvocationException>(() => Prepare(1, 3, 4));
+        Assert.IsType<ArgumentOutOfRangeException>(failure.InnerException);
+        Assert.Equal(0, Count(Prepare(0)));
+        Assert.Equal(1, Count(Prepare(1, 1)));
+        Assert.Equal(2, Count(both));
+    }
+
+    [Fact]
+    public void WarmGrowthPreparationOnlyAllocatesSpaceForTheSnapshotAndFixedOverhead()
+    {
+        const int plants = 128;
+        var f = new NativeAshGrowthFixture();
+        var (blocks, _, _) = Blocks(f, plants);
+        var adapter = Adapter(f, blocks);
+        var requests = Requests(f, 1);
+        object Prepare() => f.Call(adapter, "Prepare", new FireGrid(1, 1, 4), .01f, requests)!;
+
+        Prepare();
+        Prepare();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var plan = Prepare();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(plants, f.Get(f.Call(plan, "Apply")!, "CandidateGrowableCount"));
+        // Three references, Guid, coordinates, soil and two floats per row.
+        Assert.True(bytes < plants * 64 + 4096, $"Growth preparation allocated {bytes} bytes.");
+    }
+
+    [Fact]
     public void UnknownOwnerRejectsDuringReadPreparationWithoutPoison()
     {
         var f = new NativeAshGrowthFixture();
@@ -180,19 +217,21 @@ public sealed class NativeAshGrowthMappingTests
     private static object Coordinates(NativeAshGrowthFixture f, int z) => Activator.CreateInstance(
         f.Native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3Int")!, 0, 0, z)!;
 
-    private static (object Blocks, object Entity, object Upper) Blocks(NativeAshGrowthFixture f)
+    private static (object Blocks, object Entity, object Upper) Blocks(NativeAshGrowthFixture f, int lowerCount = 1)
     {
-        var entity = f.New("Timberborn.EntitySystem", "EntityComponent");
-        NativeAshGrowthFixture.Set(entity, "<EntityId>k__BackingField", Guid.NewGuid());
-        var body = f.New("Timberborn.BlockSystem", "BlockObject");
-        NativeAshGrowthFixture.Set(body, "<CoordinatesAtBaseZ>k__BackingField", Coordinates(f, 1));
-        f.AttachCache(f.Growable, f.Living, f.Dying, entity, body);
+        (object Body, object Entity) Place(NativeAshGrowthFixture plant, int z)
+        {
+            var entity = plant.New("Timberborn.EntitySystem", "EntityComponent");
+            NativeAshGrowthFixture.Set(entity, "<EntityId>k__BackingField", Guid.NewGuid());
+            var block = plant.New("Timberborn.BlockSystem", "BlockObject");
+            NativeAshGrowthFixture.Set(block, "<CoordinatesAtBaseZ>k__BackingField", Coordinates(plant, z));
+            plant.AttachCache(plant.Growable, plant.Living, plant.Dying, entity, block);
+            return (block, entity);
+        }
+
+        var (body, entity) = Place(f, 1);
         var upper = new NativeAshGrowthFixture();
-        var upperBody = f.New("Timberborn.BlockSystem", "BlockObject");
-        NativeAshGrowthFixture.Set(upperBody, "<CoordinatesAtBaseZ>k__BackingField", Coordinates(f, 3));
-        var upperEntity = f.New("Timberborn.EntitySystem", "EntityComponent");
-        NativeAshGrowthFixture.Set(upperEntity, "<EntityId>k__BackingField", Guid.NewGuid());
-        upper.AttachCache(upper.Growable, upper.Living, upper.Dying, upperBody, upperEntity);
+        var (upperBody, _) = Place(upper, 3);
         var worldBlock = f.T("Timberborn.BlockSystem", "WorldBlock");
         object Cell(params object[] entries)
         {
@@ -204,7 +243,10 @@ public sealed class NativeAshGrowthMappingTests
         }
         // Native lookup reads this supplied native Array3D. No claim of full placement/template initialization.
         var values = Array.CreateInstance(worldBlock, 1, 1, 4);
-        values.SetValue(Cell(body, body), 0, 0, 1);
+        // A shared lookup can report duplicates and more than one growable.
+        var lower = new List<object> { body, body };
+        for (int i = 1; i < lowerCount; i++) lower.Add(Place(new(), 1).Body);
+        values.SetValue(Cell(lower.ToArray()), 0, 0, 1);
         values.SetValue(Cell(body), 0, 0, 2);
         values.SetValue(Cell(upperBody), 0, 0, 3);
         var array = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.Common", "Array3D`1").MakeGenericType(worldBlock));
