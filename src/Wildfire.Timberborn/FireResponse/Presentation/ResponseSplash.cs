@@ -113,15 +113,26 @@ internal sealed class ResponseSplash : IDisposable
         float first = crest ? index * .032f : .04f + .78f * Mathf.Repeat(index * .618f, 1);
         float length = index == 0 ? 1 : crest ? .53f : .07f + .09f * Mathf.Abs(lateral);
         float radius = Pulse.Radius * (index == 0 ? 1 : crest ? .71f : .32f);
+
+        // Sample just the airborne water. Otherwise the first frame can
+        // squeeze every ring but one against the bucket.
+        var (front, back) = BucketPour.Airborne(elapsed, first, length);
+        int start = index * JetVertices;
+        if (front == back)
+        {
+            Array.Fill(_vertices, front == 0 ? Vector3.zero : end, start, JetVertices);
+            return;
+        }
         for (int i = 0; i <= Segments; i++)
         {
-            float lag = i / (float)Segments;
+            float lag = Mathf.Lerp(front, back, i / (float)Segments);
             float t = Mathf.Clamp01(Pulse.Progress(elapsed, first + length * lag, false));
             var point = end * t + arch * WaterPulse.Arc(t);
-            var back = -(end + arch * (4 - 8 * t)).normalized;
-            float taper = Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(14 * WaterPulse.Arc(t));
+            var axis = -(end + arch * (4 - 8 * t)).normalized;
+            float taper = i == 0 || i == Segments ? 0
+                : Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(14 * WaterPulse.Arc(t));
             float lip = crest ? (1.6f - 1.35f * lag) : 1;
-            Ring(index * JetVertices + i * Sides, point, back, radius * taper * lip);
+            Ring(start + i * Sides, point, axis, radius * taper * lip);
         }
     }
 

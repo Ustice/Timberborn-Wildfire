@@ -60,6 +60,29 @@ public sealed class BrigadeBucketTests
         }
     }
 
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(.032f, .53f)]
+    [InlineData(.75f, .08f)]
+    public void BucketMeshFollowsTheVisiblePartOfEachStream(float first, float length)
+    {
+        var pulse = WaterPulse.Bucket;
+        float launch = pulse.Lift + first * pulse.Release;
+        float release = length * pulse.Release;
+        float land = launch + pulse.Flight;
+
+        Assert.Equal((0f, 0f), BucketPour.Airborne(launch - .001f, first, length));
+        // The first water is already visible before even one original segment has left.
+        var leaving = BucketPour.Airborne(launch + release / 20, first, length);
+        Assert.Equal(0, leaving.Front);
+        Assert.Equal(.05f, leaving.Back, 5);
+        Assert.Equal((0f, 1f), BucketPour.Airborne((launch + release + land) / 2, first, length));
+        var landing = BucketPour.Airborne(land + release * .95f, first, length);
+        Assert.Equal(.95f, landing.Front, 5);
+        Assert.Equal(1, landing.Back);
+        Assert.Equal((1f, 1f), BucketPour.Airborne(land + release + .001f, first, length));
+    }
+
     [Fact]
     public void SprayerReachesTheFireWhileTheNozzleIsStillOpen()
     {
