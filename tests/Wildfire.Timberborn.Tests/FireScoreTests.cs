@@ -63,22 +63,22 @@ public sealed class FireScoreTests
     {
         var wave = Wave(1);
         using var valid = new MemoryStream(wave);
-        var clip = Assert.Single(ScoreFiles.ReadWave(valid, false));
+        var clip = Assert.Single(ScoreFiles.ReadWave(valid, ScoreFiles.WaveKind.Cue));
         Assert.Equal(96000, clip.Length);
         Assert.Equal(0f, clip[0]);
         Assert.Equal(.5f, clip[5000]);
         Assert.Equal(0f, clip[^1]);
-        Assert.Throws<InvalidDataException>(() => ScoreFiles.ReadWave(new MemoryStream(wave), true));
-        Assert.Throws<InvalidDataException>(() => ScoreFiles.ReadWave(new MemoryStream(wave[..^1]), false));
+        Assert.Throws<InvalidDataException>(() => ScoreFiles.ReadWave(new MemoryStream(wave), ScoreFiles.WaveKind.Sketch));
+        Assert.Throws<InvalidDataException>(() => ScoreFiles.ReadWave(new MemoryStream(wave[..^1]), ScoreFiles.WaveKind.Cue));
         wave[22] = 1;
-        Assert.Throws<InvalidDataException>(() => ScoreFiles.ReadWave(new MemoryStream(wave), false));
+        Assert.Throws<InvalidDataException>(() => ScoreFiles.ReadWave(new MemoryStream(wave), ScoreFiles.WaveKind.Cue));
     }
 
     [Fact]
     public void SplitAtTenSecondsAndPreserveTheLongerReliefTail()
     {
         using var wave = new MemoryStream(Wave(56));
-        var parts = ScoreFiles.ReadWave(wave, true);
+        var parts = ScoreFiles.ReadWave(wave, ScoreFiles.WaveKind.Sketch);
         Assert.Equal([10, 10, 10, 10, 16], parts.Select(p => p.Length / 96000));
         Assert.All(parts, p => Assert.Equal(0, p[^1]));
     }

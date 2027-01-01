@@ -13,6 +13,8 @@ internal sealed class ScorePlayer : IDisposable
     private readonly Dictionary<AudioSource, MusicLevel> _levels = new();
     private readonly List<AudioSource> _voices = new();
     private readonly AudioSource? _accident;
+    private readonly AudioSource _music;
+    private readonly ScoreTransport _transport;
     private float _blend;
     private bool _paused;
     private Passage _current = Passage.Silent;
@@ -22,9 +24,17 @@ internal sealed class ScorePlayer : IDisposable
         _native = native;
         try
         {
-            for (int i = 0; i < files.Sections.Length; ++i)
-                Add(group, files.Sections[i], ((Passage)i).ToString(), i < (int)Passage.Relief);
-            if (files.Accident != null) _accident = Add(group, files.Accident, "Workshop", false);
+            _transport = new ScoreTransport(files.Sections);
+            _music = Add(group, true);
+            _music.clip = AudioClip.Create("Wildfire score", ScoreTransport.Bar * 2, ScoreFiles.Channels,
+                ScoreFiles.Rate, true, _transport.Render);
+            if (files.Accident != null)
+            {
+                _accident = Add(group, false);
+                _accident.clip = AudioClip.Create("Wildfire workshop", files.Accident.Length / ScoreFiles.Channels,
+                    ScoreFiles.Channels, ScoreFiles.Rate, false);
+                if (!_accident.clip.SetData(files.Accident, 0)) throw new InvalidOperationException("Could not load cue.");
+            }
         }
         catch
         {
@@ -33,7 +43,7 @@ internal sealed class ScorePlayer : IDisposable
         }
     }
 
-    private AudioSource Add(AudioMixerGroup group, float[] samples, string name, bool loop)
+    private AudioSource Add(AudioMixerGroup group, bool loop)
     {
         var voice = _emitter.AddComponent<AudioSource>();
         _voices.Add(voice);
@@ -42,13 +52,10 @@ internal sealed class ScorePlayer : IDisposable
         voice.outputAudioMixerGroup = group;
         voice.loop = loop;
         voice.volume = 0;
-        voice.clip = AudioClip.Create("Wildfire " + name, samples.Length / ScoreFiles.Channels,
-            ScoreFiles.Channels, ScoreFiles.Rate, false);
-        if (!voice.clip.SetData(samples, 0)) throw new InvalidOperationException("Could not load " + name);
         return voice;
     }
 
-    internal bool FinishedRelief => _current == Passage.Relief && !_voices[(int)Passage.Relief].isPlaying;
+    internal bool FinishedRelief => _current == Passage.Relief && _transport.Finished;
 
     internal void Update(Passage target, bool sting, float elapsed)
     {
@@ -59,20 +66,11 @@ internal sealed class ScorePlayer : IDisposable
         }
         bool warning = _accident != null && _accident.isPlaying;
         if (_current == Passage.Silent && target == Passage.Silent && !warning && _blend == 0) return;
-        if (target != _current && target != Passage.Silent)
-        {
-            var next = _voices[(int)target];
-            if (!next.isPlaying || target == Passage.Relief) next.Play();
-        }
+        _transport.Requested = target;
+        if (_current == Passage.Silent && target != Passage.Silent) _music.Play();
+        if (_current != Passage.Silent && target == Passage.Silent) _music.Stop();
         _current = target;
-        for (int i = 0; i <= (int)Passage.Relief; ++i)
-        {
-            var voice = _voices[i];
-            if (!voice.isPlaying) continue;
-            float level = i == (int)target ? (warning ? .16f : .72f) : 0;
-            voice.volume = Mathf.MoveTowards(voice.volume, level, elapsed * (warning ? 4f : 1.2f));
-            if (level == 0 && voice.volume == 0) voice.Stop();
-        }
+        _music.volume = Mathf.MoveTowards(_music.volume, warning ? .16f : .72f, elapsed * (warning ? 4f : 1.2f));
 
         bool covering = target != Passage.Silent || warning;
         _blend = Mathf.MoveTowards(_blend, covering ? 1 : 0, elapsed * (covering ? 1.8f : .65f));

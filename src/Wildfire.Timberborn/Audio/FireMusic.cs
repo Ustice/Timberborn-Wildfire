@@ -52,7 +52,8 @@ public sealed class FireMusic : IUpdatableSingleton, IUnloadableSingleton
         if (_loading == null)
         {
             string? root = WildfireBundles.ActiveDirectory;
-            if (root == null || !File.Exists(Path.Combine(root, "Music", "theme.wav")))
+            if (root == null || !(File.Exists(Path.Combine(root, "Music", "spark.wav")) ||
+                                  File.Exists(Path.Combine(root, "Music", "theme.wav"))))
             {
                 _disabled = true;
                 return null;

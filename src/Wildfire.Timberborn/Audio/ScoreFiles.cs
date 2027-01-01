@@ -2,8 +2,8 @@ using System.IO;
 
 namespace Wildfire.Timberborn.Audio;
 
-// The prototype pack is deliberately narrow. Files are 48 kHz stereo PCM16.
-// Split on a worker so Unity only needs to upload each section once.
+// Read aligned stereo PCM16 sections off the main thread. Original sketches
+// still use a single file with four ten-second cuts and a coda.
 internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
 {
     internal const int Rate = 48000;
@@ -12,15 +12,31 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
 
     internal static ScoreFiles Read(string folder)
     {
-        using var theme = File.OpenRead(Path.Combine(folder, "theme.wav"));
-        var sections = ReadWave(theme, theme: true);
+        float[][] sections;
+        if (File.Exists(Path.Combine(folder, "spark.wav")))
+        {
+            sections = new float[(int)Passage.Silent][];
+            for (int i = 0; i < sections.Length; i++)
+            {
+                string file = ((Passage)i).ToString().ToLowerInvariant() + ".wav";
+                using var part = File.OpenRead(Path.Combine(folder, file));
+                sections[i] = ReadWave(part, WaveKind.Passage)[0];
+            }
+        }
+        else
+        {
+            using var theme = File.OpenRead(Path.Combine(folder, "theme.wav"));
+            sections = ReadWave(theme, WaveKind.Sketch);
+        }
         string name = Path.Combine(folder, "accident.wav");
         if (!File.Exists(name)) return new(sections, null);
         using var cue = File.OpenRead(name);
-        return new(sections, ReadWave(cue, theme: false)[0]);
+        return new(sections, ReadWave(cue, WaveKind.Cue)[0]);
     }
 
-    internal static float[][] ReadWave(Stream input, bool theme)
+    internal enum WaveKind { Sketch, Cue, Passage }
+
+    internal static float[][] ReadWave(Stream input, WaveKind kind)
     {
         using var reader = new BinaryReader(input, System.Text.Encoding.ASCII, leaveOpen: true);
         if (reader.ReadUInt32() != 0x46464952 || reader.ReadUInt32() + 8L != input.Length ||
@@ -38,17 +54,18 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
             if (tag == 0x61746164) // data
             {
                 if (!format || length % 4 != 0) throw new InvalidDataException("Use stereo PCM16 at 48 kHz.");
-                return ReadSections(reader, checked((int)(length / 2)), theme);
+                return ReadSections(reader, checked((int)(length / 2)), kind);
             }
             input.Position = next;
         }
         throw new InvalidDataException("No score samples.");
     }
 
-    private static float[][] ReadSections(BinaryReader reader, int remaining, bool theme)
+    private static float[][] ReadSections(BinaryReader reader, int remaining, WaveKind kind)
     {
+        bool theme = kind == WaveKind.Sketch;
         int minimum = theme ? 41 * SamplesPerSecond : SamplesPerSecond / 10;
-        int maximum = (theme ? 60 : 8) * SamplesPerSecond;
+        int maximum = (kind == WaveKind.Cue ? 8 : 60) * SamplesPerSecond;
         if (remaining < minimum || remaining > maximum) throw new InvalidDataException("Unexpected score length.");
         var sections = new float[theme ? 5 : 1][];
         for (int i = 0; i < sections.Length; ++i)
@@ -56,6 +73,8 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
             int count = i == sections.Length - 1 ? remaining : 10 * SamplesPerSecond;
             var samples = sections[i] = new float[count];
             for (int j = 0; j < count; ++j) samples[j] = reader.ReadInt16() / 32768f;
+            remaining -= count;
+            if (kind == WaveKind.Passage) continue;
             // A very short taper at each edge prevents waveform discontinuities on repeat.
             const int ramp = Rate / 50;
             for (int j = 0; j < ramp; ++j)
@@ -65,7 +84,6 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
                 samples[offset] *= (float)j / ramp;
                 samples[count - 1 - offset] *= (float)j / ramp;
             }
-            remaining -= count;
         }
         return sections;
     }
