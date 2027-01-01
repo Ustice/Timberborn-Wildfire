@@ -59,6 +59,55 @@ def check_panel_count(log, count):
     require(reported == count, "Station panel disagrees with spray count")
 
 
+def station_draws(log, spent):
+    # One Warden, five water at dawn. A reload can open mid-trip with
+    # four still at the station and the first unit already in the tank.
+    rows = re.findall(r"^WARDEN tick=(\d+) staff=(\d+) stock=(\d+) fetching=(True|False) phase=(\S+) "
+                      r"loaded=(True|False) reason=(\S+) ", log, re.M)
+    require(len(rows) == log.count("WARDEN tick="), "Malformed Warden readings")
+    spent = list(spent)
+    require(1 <= len(spent) <= 6 and spent == sorted(set(spent)), "Invalid station draw schedule")
+    paid_ticks = [int(t) for t, _, _, _, phase, _, reason in rows if phase == "Returning" and reason == "Applied"]
+    require(paid_ticks == spent, "Unmatched station draw")
+    if len(spent) == 6:
+        # Prove the extra tank came from a real delivery while the fire was live.
+        refill = [state for t, _, *state in rows if spent[4] < int(t) < spent[5]]
+        require(refill[:3] == [
+            ["0", "True", "Idle", "False", "NoWater"],
+            ["5", "False", "Fetching", "False", "None"],
+            ["4", "False", "Approaching", "True", "None"],
+        ], "Missing mid-fire refill")
+
+    # Ignore repeated panel readings. Foam leaves the same tank loaded.
+    # Emptying it must coincide with a committed water shot.
+    expected = []
+    for shot, (tick, stock) in enumerate(zip(spent, (4, 3, 2, 1, 0, 4)), 1):
+        if shot == 6:
+            expected.append((5, False, None))
+        expected.extend(((stock, True, None), (stock, False, tick)))
+    changes = list(tank_changes(rows, spent[-1]))
+    require(changes == expected, f"Unmatched station draw or tank change: {changes}")
+
+
+def tank_changes(rows, end):
+    previous = None
+    last = -1
+    for tick, staff, stock, fetching, phase, loaded, reason in rows:
+        step = int(tick)
+        require(step >= last, "Unordered Warden readings")
+        last = step
+        if step > end:
+            return
+        if previous is None and loaded == "False" and phase in ("-", "Idle", "Fetching"):
+            continue
+        require(staff == "1", "Warden station unstaffed or overstaffed during trip")
+        balance = (int(stock), loaded == "True")
+        if balance != previous:
+            paid = phase == "Returning" and reason == "Applied" and fetching == "False"
+            yield (*balance, step if paid else None)
+            previous = balance
+
+
 def verify_impacts(folder, log, ticks, sites):
     from delivery import apply_frame
     require(len(ticks) == len(sites) > 0, "Unmatched discharge")

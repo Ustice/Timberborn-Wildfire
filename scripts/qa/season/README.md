@@ -1260,7 +1260,7 @@ at step 31. At step 60 the oak had 13 fuel left and no flame.
 
 ### Two sprays from one Warden tank
 
-Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The auditor checks the first wet cell, the equipment and station before and between shots, a bubble capture, the distinct applications and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.
+Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The fresh run and both reloads compare station stock and the loaded tank through every water shot. Foam must leave the tank full. Each empty tank must match a committed water shot on the same fire step. The fresh run also checks the first wet cell, a bubble capture and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.
 
 Set `WILDFIRE_FOAM_PANEL=1` alongside `WILDFIRE_WARDEN_FOAM=1` to select the first loaded Warden. The observer checks the same worker and hidden freight line across both commitments. The audit requires the two-spray, one-spray and empty labels in the corresponding intervals and a screenshot of each state. Leave this off for matched timing runs.
 
