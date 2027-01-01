@@ -65,26 +65,48 @@ def stage_total_us(sample):
     return sum(int(value) for key, value in sample.items() if key.endswith("_us"))
 
 
-def field_paths(rows, plans, samples, log):
-    """A readback may acknowledge a cold edit. Only a simulation kernel proves a solver step."""
+def field_events(log, first, stop):
+    """A cold material edit can use either a direct upload or a shader readback."""
     cold = {"wildfire_field_rest": "rest", "wildfire_field_material": "material", "wildfire_field_wetness": "wetness"}
+    transfer = {"wildfire_initial_upload": "initialUpload", "wildfire_timberborn_gpu_readback_completed": "deltaReadback"}
     kernel = "wildfire_timberborn_gpu_dispatch_kernel_completed"
-    paths = {}
-    first = rows[-1].fire.saved_step + 1
+    paths, transfers = {}, {}
     for line in log.splitlines():
         name, _, details = line.partition(" ")
-        if name not in cold and name != kernel:
+        if name not in cold and name not in transfer and name != kernel:
             continue
         fields = dict(item.split("=", 1) for item in details.split())
         if name == kernel and fields["kernel"] not in ("SimulateChangedFields", "SimulateFullGrid"):
             continue
         tick = int(fields["tick"])
-        if first <= tick < first + len(plans):
+        if not first <= tick < stop:
+            continue
+        if name in transfer:
+            require(tick not in transfers, f"Duplicate field transfer at {tick}")
+            transfers[tick] = transfer[name]
+        else:
             require(tick not in paths, f"Duplicate field path at {tick}")
             paths[tick] = cold.get(name, "simulation")
+
+    if not paths:
+        return {}
+    require(len(paths) == stop - first, "Missing field path")
+    for tick, mode in transfers.items():
+        if mode == "initialUpload":
+            require(paths[tick] == "material", f"Unexpected initial transfer at {tick}")
+        else:
+            require(paths[tick] != "rest", f"Unexpected readback transfer at rest at {tick}")
+
+    # Wetness edits and solver steps also read deltas. Only split material edits.
+    return {tick: (path, transfers.get(tick, "unknown") if path == "material" else None)
+            for tick, path in paths.items()}
+
+
+def field_paths(rows, plans, samples, log):
+    first = rows[-1].fire.saved_step + 1
+    paths = field_events(log, first, first + len(plans))
     if not paths:
         return None
-    require(len(paths) == len(plans), "Missing field path")
     require(all("settle_us" in sample for sample in samples), "Missing settle timing")
 
     groups = defaultdict(list)
@@ -94,14 +116,17 @@ def field_paths(rows, plans, samples, log):
         plan, sample = plans[row.step - 1], samples[row.step - 1]
         changes = plan["member_changes"]
         members = "multiple" if "," in changes else changes
-        key = (plan["layout_change"], members, paths[int(sample["tick"])])
+        key = (plan["layout_change"], members, *paths[int(sample["tick"])])
         groups[key].append((row.ms, stage_total_us(sample), int(sample["settle_us"])))
 
     result = []
-    for (layout, members, path), group in sorted(groups.items()):
+    for (layout, members, path, mode), group in sorted(groups.items()):
         frame, stages, settle = map(statistics.median, zip(*group))
-        result.append(dict(layout=layout, members=members, path=path, n=len(group),
-                           frameMs=round(frame, 2), stagesMs=stages / 1000, settleMs=settle / 1000))
+        entry = dict(layout=layout, members=members, path=path, n=len(group),
+                     frameMs=round(frame, 2), stagesMs=stages / 1000, settleMs=settle / 1000)
+        if mode:
+            entry["transfer"] = mode
+        result.append(entry)
     return result
 
 
