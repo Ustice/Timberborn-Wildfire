@@ -5,6 +5,35 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeFieldValuesTests
 {
     [Fact]
+    public void FirstRefreshAfterReorderingUsesTheRemainingWetSites()
+    {
+        const int count = 256 * 256;
+        var original = new NativeFieldValues(count);
+        // A change of site order can overwrite the entire first attempt.
+        for (int i = 0; i < count; i++) original.Replace(i, 1, .25f, .5f);
+        for (int i = count - 1; i >= 0; i--) original.Replace(i, 0, 0);
+        original.Replace(7, -0f, float.Epsilon, .5f);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var next = new NativeFieldValues(original);
+        next.Record(8, 1, .25f, float.Epsilon);
+        next.Record(count - 1, -0f, float.Epsilon, .25f);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(bytes < count * sizeof(float), $"Allocated {bytes} bytes to refresh a shifted bank");
+        Assert.Equal(8, next.NextWet(0));
+        Assert.Equal(0, next.Overflow(7));
+        Assert.Equal(float.Epsilon, next.Overflow(8));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(next.Level(count - 1)));
+        Assert.Equal(float.Epsilon, next.Contamination(count - 1));
+        Assert.Equal(count, next.NextWet(9));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(original.Level(7)));
+        Assert.Equal(float.Epsilon, original.Contamination(7));
+        Assert.Equal(.5f, original.Overflow(7));
+        Assert.Equal(count, original.NextWet(0));
+    }
+
+    [Fact]
     public void ReorderingClearsOldReadingsIncludingContamination()
     {
         var values = new NativeFieldValues(9);

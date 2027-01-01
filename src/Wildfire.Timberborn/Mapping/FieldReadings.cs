@@ -64,7 +64,7 @@ internal sealed class FieldReadings
         internal Layout(FieldReadings previous) : this()
         {
             _length = previous.Length;
-            if (previous._writes > _length / 2) return; // Dense, including a full capture.
+            if (previous._writes > _length / 2) return; // Most sites are occupied.
             int width = previous.Width;
             _used = width;
             var packed = previous._packed ?? new Packing(previous._writes, previous.ReservedSlots);
@@ -117,12 +117,17 @@ internal sealed class FieldReadings
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set
         {
-            _writes++;
             if (_directory is null)
             {
+                // Full captures can revisit sites while sorting. Size the first
+                // refresh from the final contents, including negative zero.
+                if (BitConverter.SingleToInt32Bits(_values[index]) != 0) _writes--;
+                if (BitConverter.SingleToInt32Bits(value) != 0) _writes++;
                 _values[index] = value;
                 return;
             }
+            // Sparse refreshes only write occupied sites, once each.
+            _writes++;
             int slot = index >> _shift;
             int start = _directory[slot] << _shift;
             if (start == 0)
