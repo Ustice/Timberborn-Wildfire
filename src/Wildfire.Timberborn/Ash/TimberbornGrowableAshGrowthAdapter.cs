@@ -63,8 +63,7 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
                 var body = growable.GetComponent<BlockObject>() ??
                     throw new InvalidOperationException("Ash growth candidate lacks its native block object.");
                 if (!TrySoilColumn(body, coordinates, out int column)) continue;
-                float duration = TimberbornAshGrowthRate.ReadDuration(growable);
-                TimberbornAshGrowthRate.Validate(elapsedDays, request.GrowthMultiplier, duration);
+                float duration = TimberbornAshGrowthRate.ReadPlant(growable, elapsedDays, request.GrowthMultiplier).Duration;
                 var entity = growable.GetComponent<EntityComponent>() ??
                     throw new InvalidOperationException("Ash growth candidate lacks its native entity.");
                 if (entity.EntityId == Guid.Empty)

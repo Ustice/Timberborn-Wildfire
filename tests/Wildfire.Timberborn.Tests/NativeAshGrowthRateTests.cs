@@ -49,11 +49,46 @@ public sealed class NativeAshGrowthRateTests
         Assert.Equal(state == "grown" ? 1 : 0, f.Completed);
     }
 
+    [Fact]
+    public void GrowthReadsCurrentLifecycleAfterAnotherPlantCompletes()
+    {
+        var first = new NativeAshGrowthFixture();
+        var next = new NativeAshGrowthFixture();
+        Assert.True(next.Advance(.1f));
+        float before = next.Progress;
+        first.Completion = () =>
+        {
+            var replacement = next.New("Timberborn.NaturalResourcesLifecycle", "DyingNaturalResource");
+            NativeAshGrowthFixture.Set(replacement, "<IsDying>k__BackingField", true);
+            next.AttachCache(next.Growable, next.Living, replacement);
+        };
+
+        first.Call(first.Growable, "IncreaseGrowthProgress", 1f);
+        Assert.Equal(1, first.Completed);
+        Assert.False(next.Advance(.1f));
+        Assert.Equal(before, next.Progress);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MissingLifecycleRejectsBeforeAdvancingTheTimer(bool missingLiving)
+    {
+        var f = new NativeAshGrowthFixture();
+        f.Native.AttachComponents([f.Growable, missingLiving ? f.Dying : f.Living],
+            f.Living.GetType(), f.Dying.GetType());
+        var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => f.Advance(.1f));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+        Assert.Contains("lifecycle", error.InnerException.Message);
+        Assert.Equal(0f, f.Progress);
+    }
+
     [Theory]
     [InlineData(float.NaN, 2f)]
     [InlineData(float.PositiveInfinity, 2f)]
     [InlineData(-1f, 2f)]
     [InlineData(1f, 0f)]
+    [InlineData(float.MaxValue, .5f)]
     [InlineData(1f, float.PositiveInfinity)]
     public void InvalidElapsedTimeOrDurationRejectsBeforeNativeCallback(float elapsed, float duration)
     {
