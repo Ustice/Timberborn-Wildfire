@@ -35,6 +35,13 @@ public sealed class NativeNonBlockAdmissionTests
         // Warm up native type lookup and the reflection invoker before counting.
         Read();
         Read();
+        // Reject a block with no Guid, then measure the next valid capture.
+        var last = members[count - 1]!;
+        native.AttachComponents([last, RuntimeHelpers.GetUninitializedObject(block)]);
+        var failure = Assert.Throws<TargetInvocationException>(() => Read());
+        Assert.Contains("no settled Guid", Assert.IsType<InvalidOperationException>(failure.InnerException).Message);
+        native.AttachComponents([last], block);
+
         long before = GC.GetAllocatedBytesForCurrentThread();
         var bodies = Read();
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
@@ -49,13 +56,13 @@ public sealed class NativeNonBlockAdmissionTests
         Assert.False(Valid());
         Assert.Equal(2, visits);
 
-        var last = members[count - 1]!;
         native.AttachComponents([last, RuntimeHelpers.GetUninitializedObject(block)]);
         Assert.False(Valid());
         Assert.Equal(2, visits); // The changed entity must stop the walk before the block check.
 
-        // Allow the membership snapshot, body list and growing check list.
-        // The former per-entity closures alone took more than this budget.
-        Assert.True(allocated < count * 80, $"Allocated {allocated} bytes for {count} non-blocks.");
+        // Allow the membership snapshot (8 bytes per reference) and the
+        // growing check list (~32 bytes per resident), plus fixed overhead.
+        // A second full set of body slots on each rebuild exceeds this budget.
+        Assert.True(allocated < count * 46, $"Allocated {allocated} bytes for {count} non-blocks.");
     }
 }

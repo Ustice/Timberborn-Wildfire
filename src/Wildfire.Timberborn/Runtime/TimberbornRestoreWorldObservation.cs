@@ -7,8 +7,6 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
-    private readonly TimberbornOwnedLifecycleObservation.VerifiedPresence _livePresence = new();
-
     /// <summary>Caller holds the session's same CaptureAtRest guard through staging and the final full reread.</summary>
     internal TimberbornOwnedRestoreObservation CaptureForRestoreDuringScope(FireGrid grid, IReadOnlyList<Guid> requiredRetainedIds)
     {
@@ -55,7 +53,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var walk = read.Walk ?? throw new InvalidOperationException("Missing guarded native walk.");
         var current = read.Mixed ? walk.ObserveRebuild(read.Projection)
             : new TimberbornOwnedRestoreObservation(read.World, ReadValidated);
-        return _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
+        return read.Projection.Presence.Capture(current, historicalIds, liveness.ObservePresence);
 
         TimberbornRetainedBodyObservation ReadValidated(int slot, TimberbornInitialMaterialBody body,
             TimberbornBodyInventoryDeclarations declarations)

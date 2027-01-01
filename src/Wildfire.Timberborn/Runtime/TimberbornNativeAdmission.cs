@@ -51,17 +51,34 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
+    private List<BodyCheck>? _availableChecks;
+
     private CapturedBodies CaptureBodies(FireGrid grid, IReadOnlyList<Guid> historicalIds, CheckedBodies? prefix = null)
     {
-        var history = new NativeAdmissionHistory(historicalIds);
+        // Only the native-order list is scratch. Sorting and rebuilding both
+        // publish independent arrays that can outlive this capture.
+        var checks = _availableChecks ?? new List<BodyCheck>(_entities.Entities.Count);
+        _availableChecks = null;
+        try
+        {
+            return AdmitBodies(grid, new NativeAdmissionHistory(historicalIds), prefix, checks);
+        }
+        finally
+        {
+            checks.Clear();
+            _availableChecks = checks;
+        }
+    }
+
+    private CapturedBodies AdmitBodies(FireGrid grid, NativeAdmissionHistory history, CheckedBodies? prefix,
+        List<BodyCheck> checks)
+    {
         var membership = new NativeListSnapshot<EntityComponent>(_entities.Entities);
-        var entities = membership.Items;
         var excluded = new List<TimberbornInitialExcludedEntity>();
         var waterSources = new List<TimberbornInitialWaterSource>();
         var validate = new OtherEntityChecks();
-        var checks = new List<BodyCheck>(entities.Length);
         bool reusable = true;
-        foreach (var entity in entities)
+        foreach (var entity in membership.Items)
         {
             if (prefix?.CheckForRebuild(checks.Count, entity, history) is { } verified)
             {

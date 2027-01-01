@@ -16,6 +16,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     internal void ReleaseWorld()
     {
         _lastProjection = null;
+        _availableChecks = null;
         _environment.ReleaseWorld();
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Dispose();
@@ -176,6 +177,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             this with { World = World.WithEnvironment(environment) };
 
         internal int[] ReadOrder => Order.ReadOrder;
+        // Facts-only refreshes keep the owner order. A new membership or
+        // world release retires its presence plan and verified history together.
+        internal TimberbornOwnedLifecycleObservation.VerifiedPresence Presence { get; } = new();
         internal NativeCheckBuffer<BodyCheck> CheckBuffer { get; } = new();
         internal NativeRegistryRevision CheckedRegistry { get; set; }
         private (bool[] Managed, BindingMatch[] Live)? _bindingRows;
