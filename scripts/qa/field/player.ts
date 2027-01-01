@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { validateTimberbornModArtifact } from "../../release-package-validation";
 import { root } from "../forest/launch";
+import { requirePackagedShaders } from "./local";
 import { checksum } from "../forest/session";
 
 export const observers = {
@@ -12,8 +13,7 @@ export const observers = {
 // Keep the package intact. Only the private observer comes from this checkout.
 export function stagePlayerObserver(path: string, trial: keyof typeof observers) {
   const observer = observers[trial];
-  if (Bun.env.WILDFIRE_QA_COMPUTE || Bun.env.WILDFIRE_QA_EFFECTS)
-    throw new Error("Use the packaged bundles or unset WILDFIRE_QA_PACKAGE for a custom bundle trial");
+  requirePackagedShaders();
   const source = Bun.env.WILDFIRE_QA_PACKAGE;
   if (!source?.trim()) throw new Error("Set WILDFIRE_QA_PACKAGE to the extracted Wildfire folder");
   const kit = resolve(source);

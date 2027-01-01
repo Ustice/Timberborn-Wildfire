@@ -2,6 +2,7 @@ import { verifyFieldAudit } from "./field-audit";
 import { isolateRecorder, stageRecorderDirectories } from "./isolate";
 import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { requirePackagedShaders } from "../field/local";
 import { stageWildfire } from "../field/response";
 import { layout, launch, newTrial, root } from "../forest/launch";
 import { validateTimberbornModArtifact } from "../../release-package-validation";
@@ -68,6 +69,7 @@ if (mode === "control") {
   writeFileSync(join(probe, "manifest.json"), JSON.stringify({ ...manifest,
     Name: "Frame Recorder", Description: "Disposable native clock comparison." }));
 } else if (sweep) {
+  requirePackagedShaders();
   const source = Bun.env.WILDFIRE_QA_PACKAGE;
   if (!source) throw new Error("Use an extracted macOS playtest for the speed comparison");
   const kit = validateTimberbornModArtifact(source, "Wildfire");

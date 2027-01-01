@@ -12,7 +12,11 @@ Set `WILDFIRE_QA_BRANCH=experimental` on both launches to pin the Steam build. T
 
 [Recording checks](recording.py) require one start and one completion with the exact tick and frame totals. A speed sweep uses 96 native ticks per speed. [Frame analysis](compare.py) checks the clock and joins measured intervals to fire steps.
 
-Run the following commands in order. Use the intended Mac compute and effects bundles for the Wildfire run. The same private bundle overrides as the season trials are supported. Leave unrelated environment flags unset.
+Local Wildfire runs build both DLLs from this checkout. The temporary mod keeps a zero build number. Its description and the staging log identify the checkout, including tracked changes marked `-dirty`. Use a packaged sweep below to measure a numbered playtest.
+
+For a matched set of shaders, set `WILDFIRE_QA_BUNDLES` to the extracted Mac package’s `ComputeShaders` directory. The log prints the source and digest of all four bundles. Without this setting, local runs use installed shaders and accept `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` for individual experiments. Leave all three unset for package trials.
+
+Run the following commands in order.
 
 ```sh
 bun scripts/qa/baseline/play.ts control
