@@ -98,8 +98,11 @@ class BudgetTests(unittest.TestCase):
         frames = [Window(t, False, (16,), (16, 33 if t in (1, 2, 3, 15, 81) else 16)) for t in range(1, 288)]
         roster = [(23, 5, 0)] * 289
         working = dict.fromkeys(range(289), 1)
+        collected = set()
+
         def rows():
-            return paired_results(frames, roster, working)
+            return paired_results(frames, roster, working, collected)
+
         results = rows()
         self.assertEqual(sum(r["pairs"] for r in results), 141)
         first = {r["target"]: r for r in results if r["speed"] == 1}
@@ -112,6 +115,9 @@ class BudgetTests(unittest.TestCase):
         working[16] = 0
         self.assertEqual(sum(r["pairs"] for r in rows()), 139)
         self.assertEqual(sum(r["excluded"] for r in rows()), 2)
+        collected.update((3, 14))  # Both ends of one pair
+        self.assertEqual(sum(r["pairs"] for r in rows()), 138)
+        self.assertEqual(sum(r["spreadOnly"] for r in rows()), 0)
         frames[0] = frames[1]
         with self.assertRaisesRegex(ValueError, "alignment"):
             rows()

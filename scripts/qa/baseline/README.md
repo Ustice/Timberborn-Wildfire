@@ -239,7 +239,8 @@ and then `python3 -B scripts/qa/baseline/budget.py TRIAL`. Each block of
 16 ticks tests eight delays in both directions. Each mirrored pair spends
 the same total time at once or in 2 ms slices. The order for each delay
 reverses in the next block. Pairs spanning a speed boundary are omitted.
-Changes in population or work status between endpoints count as `excluded`.
+A pair counts as `excluded` if population or work status differs, or if
+the collection counter advances in either window (see `collectionTicks`).
 
 For each speed and delay, `singleOnly`, `spreadOnly` and `both` count pairs
 with a Unity frame of at least 25 ms anywhere in the respective windows.

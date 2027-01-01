@@ -93,19 +93,22 @@ def audit_budget(folder, mode):
     require(re.fullmatch("[0-9a-f]{64}", source) and (folder / "speed-sweep").read_text() == "96",
             "Expected local speed sweep")
     require((folder / "tick-budget").read_text() == mode, "Wrong budget mode")
-    trial = audit_trial(folder, "control", 288, local_source=source, sweep=True, budget=True)
+    return audit_trial(folder, "control", 288, local_source=source, sweep=True, budget=True)
+
+
+def conditions(trial):
     return dict(**trial.conditions, collections=sum(g["gc"] for g in speed_groups(trial.rows)))
 
 
 def report(folder, spread):
-    conditions = audit_budget(folder, "spread" if spread else "1")
+    trial = audit_budget(folder, "spread" if spread else "1")
     results = measure((folder / "native.tsv").read_text(), (folder / "budget.tsv").read_text(), spread)
     if (folder / "unity.tsv").exists():
         add_frame_timing(results, read_frames(folder, 288), spread)
-    return dict(**conditions, results=results)
+    return dict(**conditions(trial), results=results)
 
 
-def paired_results(frames, residents, work):
+def paired_results(frames, residents, work, collected):
     """Each block mirrors eight delays. Keep both whole windows or neither."""
     require(len(frames) == 287 and all(w.tick == t for t, w in enumerate(frames, 1)),
             "Invalid calibration window alignment")
@@ -118,7 +121,8 @@ def paired_results(frames, residents, work):
                 continue  # Speed change. No complete window for the last tick.
             target, = plan(left, False)
             key = 1 + left // 96, target
-            if residents[left] != residents[right] or work[left] != work[right]:
+            if (left in collected or right in collected or
+                    residents[left] != residents[right] or work[left] != work[right]):
                 excluded[key] += 1
                 continue
             a, b = frames[left - 1], frames[right - 1]
@@ -138,15 +142,18 @@ def paired_results(frames, residents, work):
 
 
 def paired_report(folder):
-    conditions = audit_budget(folder, "budget-pairs")
+    trial = audit_budget(folder, "budget-pairs")
     residents = read_population(folder, end=288)
     require(residents is not None, "Missing calibration population")
     _, work = local_schedule(folder)
     samples = windows((folder / "native.tsv").read_text(), (folder / "budget.tsv").read_text(),
                       lambda t: plan(t, paired_spread(t)))
     overrun = max(spent - target for _, target, spent, _ in samples)
-    results = paired_results(read_frames(folder, 288), residents, work)
-    return dict(**conditions, maxOverrunMs=round(overrun, 3), results=results)
+    # An interval without a new tick still belongs to the preceding window.
+    collected = {row.last for row in trial.rows if row.collections}
+    results = paired_results(read_frames(folder, 288), residents, work, collected)
+    return dict(**conditions(trial), collectionTicks=sorted(collected),
+                maxOverrunMs=round(overrun, 3), results=results)
 
 
 if __name__ == "__main__":
