@@ -93,6 +93,9 @@ class SavedStreetTest(TestCase):
         for key in ("smoke", "taint"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "sensor"):
                 saved_street(self.field, self.row | {key: 0})
+        # As in ReadSmoke, grade bits alone cannot contaminate clear air.
+        self.field.air[73 + 128 * (61 + 128 * 18)] = 7 << 6
+        saved_street(self.field, self.row)
         self.field.air[73 + 128 * (61 + 128 * 18)] = 7 << 3
         with self.assertRaisesRegex(ValueError, "sensor"):
             saved_street(self.field, self.row)

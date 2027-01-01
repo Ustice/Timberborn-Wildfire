@@ -2463,15 +2463,21 @@ Two plumes each deliver four five-band pulses across three cells at
 two-step intervals. Inspect signal, shaft demand, power and route hazards
 separately. The sensor must switch on for both plumes and off between
 them. The [circuit check](fan_circuit.py) compares the connected fan’s
-50 HP demand with the signal at every sample. The disconnected control
-must draw 50 HP throughout. Both must keep the same sensor across the
-run. The paired runs must agree on supply, weather and the saved
+50 HP demand with the signal at every sample. Both sensor modes must
+report grade five while smoke is present and zero in clean air. The
+disconnected control must draw 50 HP throughout. Keep the same sensor
+across each run. Paired runs must agree on supply, weather and the saved
 starting conditions. `offDuringHazard` counts hazardous street readings
 that coincide with zero fan power.
 
-For the shared wheel tests here and in the warehouse, check the fan's
-fraction on every step. Use the **previous** street reading and the power
-at the **current** step. The fraction holds while the fan is off or the
+For the shared wheel tests here and in the warehouse, compare the
+sensor peak with the previous step's fan strip. The sensor covers
+the first five tiles. Eight smoke bands across the two inlet tiles
+require a peak of at least four, even though three would also start
+the fan.
+
+Check the fan's fraction on every step using the **previous** street
+reading and **current** power. The fraction holds while the fan is off or the
 strip is empty. An open stroke adds twice the power in thousandths and
 keeps the remainder after whole bands move. These tests require smoke in
 the first two cells and fewer than seven bands downstream whenever a

@@ -5,7 +5,7 @@ from unittest import TestCase
 from zipfile import ZipFile
 
 from fan import compare, compare_direction, compare_warehouse, passages, plume, warehouse_fire, records, score, windows
-from fan_circuit import check_strokes, check_wire, circuit
+from fan_circuit import check_sensor_coverage, check_strokes, check_wire, circuit
 from fan_fixture import dispatches, state
 
 
@@ -175,6 +175,39 @@ class FanTest(TestCase):
                                    ("signal", 0, "output"), ("smoke", 2, "output")]:
             with self.assertRaisesRegex(ValueError, reason):
                 circuit(auto[:4] + [{**auto[4], key: value}] + auto[5:], True, 0)
+
+    def test_smoke_switch_still_reports_contamination_through_both_plumes(self):
+        for automatic in (False, True):
+            rows = []
+            for i in range(31):
+                smoke = {4: 4, 20: 4, 21: 2}.get(i, 0)
+                signal = int(smoke >= 3)
+                load = 50 if signal or not automatic else 0
+                rows.append(dict(circuit=i, smoke=smoke, taint=5 if smoke else 0, signal=signal,
+                                 input=load, supply=315, demand=500 + load, credit=0))
+            circuit(rows, automatic, 0)
+            for i, grade in ((4, 3), (21, 0), (22, 5), (20, None)):
+                changed = rows[i].copy()
+                if grade is None:
+                    del changed["taint"]
+                else:
+                    changed["taint"] = grade
+                reason = f"contamination.*sample {i}"
+                with self.subTest(automatic=automatic, i=i), self.assertRaisesRegex(ValueError, reason):
+                    circuit(rows[:i] + [changed] + rows[i+1:], automatic, 0)
+
+    def test_sensor_peak_covers_the_previous_fan_strip(self):
+        # Sample 3 in the wide trial has eight bands across the two
+        # inlet cells. Both 3 and 4 would turn the motor on at sample 4.
+        clear = dict(near=0, downstream=0, reach=5)
+        rows = [dict(smoke=3), dict(smoke=4)]
+        for strip in (dict(clear, near=8), dict(clear, downstream=10),
+                      dict(clear, reach=4, downstream=7), dict(clear, reach=6, downstream=17)):
+            check_sensor_coverage([strip, clear], rows)
+            with self.subTest(strip=strip), self.assertRaisesRegex(ValueError, "sample 1"):
+                check_sensor_coverage([strip, clear], rows[::-1])
+        # A sixth cell can carry seven bands outside the sensor box.
+        check_sensor_coverage([dict(clear, reach=6, downstream=7), clear], [dict(smoke=0)] * 2)
 
     def test_saved_sensor_keeps_both_readings_and_switches_on_the_selected_metric(self):
         def block(x, y):

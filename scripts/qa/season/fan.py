@@ -8,7 +8,7 @@ import sys
 from check import player_steps, require
 from deck import at
 from district_weather import match_plume_wind
-from fan_circuit import check_strokes, check_wire, circuit
+from fan_circuit import check_sensor_coverage, check_strokes, check_wire, circuit
 from fan_drive import audit_shortage, check_plume_clock, saved_drive, street_drive
 from rebuild import read_save, world
 from saved_stock import stock
@@ -181,6 +181,7 @@ def audit_street(trial, source, mode, log):
             require(r["hot"] + r["smoky"] == sum(v >= 2 for v in s["road"] + s["outlet"]),
                     "Hazard causes disagree with the crossing")
     if wired:
+        check_sensor_coverage(samples, circuit_rows)
         check_strokes(samples, circuit_rows, initial)
         result["powered"] = sum(bool(p) for p in shaft)
         result["offDuringHazard"] = sum(not p and max(s["road"]) >= 2 for p, s in zip(shaft, samples))
