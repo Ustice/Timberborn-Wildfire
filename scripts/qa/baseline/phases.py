@@ -17,7 +17,7 @@ def timings(rows):
     return TIMINGS + TAIL_TIMINGS if TAIL_TIMINGS[0] in rows[0] else TIMINGS
 
 
-def measure(trace, stamps, fire=FireClock()):
+def measure(trace, stamps, fire=FireClock(), *, unity=None):
     header, *rows = trace.splitlines()
     frames = intervals(trace, end=288, local=True, fire=fire)
     frequency = int(header.split()[1])
@@ -28,12 +28,16 @@ def measure(trace, stamps, fire=FireClock()):
     def ms(duration):
         return duration * 1000 / frequency
 
+    if unity is not None:
+        require(len(unity) == len(updates), "Missing or extra Unity frames")
     samples = iter(stamps.splitlines())
     result = []
-    for frame, (number, start), (_, end) in zip(frames, updates, updates[1:]):
+    for i, frame in enumerate(frames):
         if not frame.ticks:
             continue
         require(frame.ticks == 1, "Multiple native ticks in one update")
+        number, start = updates[i]
+        _, end = updates[i + 1]
         sample = next(samples, None)
         require(sample, "Missing singleton stamps")
         tick, regular, late, schedule, native, *tail = map(int, sample.split())
@@ -51,6 +55,11 @@ def measure(trace, stamps, fire=FireClock()):
         # Earlier pairs only recorded the singleton pass and bucket timer.
         if tail:
             require(len(tail) == 3 and tail[0] == number, "Mismatched frame tail")
+            # The next Update reports the tick that just finished. Its
+            # frame must agree with the end callback, even at constant FPS.
+            if unity is not None:
+                _, tick_frame, _ = map(int, unity[i + 1].split())
+                require(tick_frame == number, "Mismatched Unity and phase tick frames")
             _, late_update, rendered = tail
             require(schedule <= late_update <= rendered <= end, "Unordered frame tail")
             result[-1].update(schedulingToLateUpdate=ms(late_update - schedule),
@@ -65,7 +74,9 @@ def read(folder, fire=None):
     if fire is None:
         fire = recorded_clock(folder)
     require((folder / "tick-phases").read_text() == "1", "Expected tick phase recording")
-    return measure((folder / "native.tsv").read_text(), (folder / "phases.tsv").read_text(), fire)
+    unity = folder / "unity.tsv"
+    return measure((folder / "native.tsv").read_text(), (folder / "phases.tsv").read_text(), fire,
+                   unity=unity.read_text().splitlines() if unity.exists() else None)
 
 
 def differences(control, wildfire):

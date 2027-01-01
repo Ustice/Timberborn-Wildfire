@@ -267,8 +267,31 @@ class ResumedSweepTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             sweep_index.write(output, [self.folder], control, resumed=True)
 
-    def test_index_splits_cpu_frame_at_the_verified_end_callback(self):
-        output, _ = self.index_inputs()
+    def test_index_keeps_plain_callbacks_without_inventing_phase_costs(self):
+        self.use_plain_speeds()
+        frames = self.folder / "unity.tsv"
+        frames.write_text(frames.read_text().replace("2 2 40000\n", "2 2 16000\n"))
+        output, control = self.index_inputs()
+        sweep_index.write(output, [self.folder], control, resumed=True)
+        with closing(sqlite3.connect(output)) as db:
+            for run in (1, 2):
+                rows = db.execute("SELECT tick, speed, due, callback_ms FROM ticks WHERE run=? ORDER BY tick",
+                                  (run,)).fetchall()
+                self.assertEqual(rows, [(t, 1 + (t - 1) // 96, t % 5 in (1, 2, 4), 40) for t in range(1, 289)])
+            self.assertEqual(db.execute("SELECT first_slow_offset FROM windows WHERE run=1 AND tick<=2 "
+                                        "ORDER BY tick").fetchall(), [(None,), (0,)])
+            self.assertEqual(db.execute("SELECT count(before_ms), count(buckets_ms), count(late_to_schedule_ms) "
+                                        "FROM ticks").fetchone(), (0, 0, 0))
+
+    def test_index_rejects_mixed_and_incomplete_phase_recordings(self):
+        output, control = self.index_inputs()
+        for name in ("tick-phases", "phases.tsv"):
+            (control / name).unlink()
+            with self.assertRaisesRegex(ValueError, "incomplete phase"):
+                sweep_index.write(output, [self.folder], control, resumed=True)
+            self.assertFalse(output.exists())
+
+    def frame_tail_inputs(self):
         root = self.folder
         # Update runs 3 ms into each frame. The end callback runs 28 ms
         # into the same frame, before that frame's Present call.
@@ -284,9 +307,30 @@ class ResumedSweepTests(unittest.TestCase):
                 unity.append(f"{tick+1} {tick} 40000")
                 frame = start - 40
                 phases.append(f"{tick} {frame+4} {frame+5} {frame+19} 25 {tick} {frame+21} {frame+28}")
-        for name, rows in (("native", native), ("unity", unity), ("presentation", timings), ("phases", phases)):
+        for name, rows in (("native", native), ("unity", unity), ("phases", phases)):
             (root / (name + ".tsv")).write_text("\n".join(rows))
 
+        return unity, timings
+
+    def test_phase_only_report_and_index_reject_an_offset_last_tick(self):
+        output, _ = self.index_inputs()
+        frames, _ = self.frame_tail_inputs()
+        report(self.folder)
+        # The last tick closes the preceding window. It has its own end
+        # callback but no complete Unity interval of its own.
+        frames[-1] = "289 289 40000"
+        (self.folder / "unity.tsv").write_text("\n".join(frames))
+        with self.assertRaisesRegex(ValueError, "tick frame"):
+            report(self.folder)
+        with self.assertRaisesRegex(ValueError, "tick frame"):
+            sweep_index.write(output, [self.folder], resumed=True)
+        self.assertFalse(output.exists())
+
+    def test_index_splits_cpu_frame_at_the_verified_end_callback(self):
+        output, _ = self.index_inputs()
+        root = self.folder
+        unity, timings = self.frame_tail_inputs()
+        (root / "presentation.tsv").write_text("\n".join(timings))
         marker = root / "presentation"
         marker.write_text("2")
         with self.assertRaisesRegex(ValueError, "presentation protocol"):
@@ -297,6 +341,8 @@ class ResumedSweepTests(unittest.TestCase):
         # the Unity tick and the singleton's end callback.
         shifted = [unity[0], *(f"{tick+1} {tick+1} 40000" for tick in range(1, 289))]
         (root / "unity.tsv").write_text("\n".join(shifted))
+        with self.assertRaisesRegex(ValueError, "tick frame"):
+            report(root)
         with self.assertRaisesRegex(ValueError, "tick frame"):
             sweep_index.write(output, [root], resumed=True)
         self.assertFalse(output.exists())
@@ -324,7 +370,8 @@ class ResumedSweepTests(unittest.TestCase):
         with closing(sqlite3.connect(output)) as db:
             self.assertEqual(db.execute("SELECT from_tick,to_tick,gap_ms FROM collections").fetchall(),
                              [(287, 287, 30)])
-            self.assertEqual(db.execute("SELECT tick_ms,peak_ms FROM windows WHERE tick=287").fetchone(), (16, 40))
+            self.assertEqual(db.execute("SELECT tick_ms,peak_ms,first_slow_offset FROM windows WHERE tick=287")
+                             .fetchone(), (16, 40, 1))
 
     def test_index_refuses_mixed_inputs_before_writing(self):
         output, control = self.index_inputs()

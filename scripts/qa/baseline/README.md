@@ -141,8 +141,9 @@ of the cost, use the paired test on a save both configurations can load intact.
 
 ### Query several replays together
 
-Build a private SQLite file from matching 288-tick phase or presentation
-recordings with Steam receipts and population counts. Use Python 3.11+
+Build a private SQLite file from matching 288-tick recordings with Steam
+receipts and population counts. Use the same mode throughout an index
+(`speeds`, `phases` or `presentation`). Use Python 3.11+
 with SQLite serialization. The output must be a new file.
 
 ```sh
@@ -159,12 +160,16 @@ On a modded save it can lose buildings or jobs even if population matches.
 Check older recordings for unreported graphics overrides before comparing.
 
 `runs` identifies each trial and package. `population` holds the shared
-schedule and counts. `ticks` records all 288 phase measurements.
+schedule and counts. `ticks` records the callback gap for all 288 ticks.
+Phase costs stay NULL for plain speed runs. When the end callback records
+a frame number, it must agree with the Unity tick frame.
 `frames` keeps individual intervals within 287 complete tick windows,
-with missing CPU measurements stored as NULL. `steady` shows ticks 3–95
-at each speed, excluding warmup and speed transitions. `collections`
-includes callback gaps between ticks. Rebuild from the original recordings
-when adding runs. Keep trial data and the index local.
+with missing CPU measurements stored as NULL. In `windows` and `steady`,
+`first_slow_offset` gives the first Unity interval of at least 25 ms,
+counting from zero on the tick frame. NULL means none crossed that threshold.
+`steady` shows ticks 3–95 at each speed, excluding warmup and speed
+transitions. `collections` includes callback gaps between ticks. Rebuild
+from the original recordings when adding runs. Keep trial data and the index local.
 
 For presentation recordings, join `steady` with `presentation` using
 `(run,tick)`. The end-of-frame callback splits the tick’s CPU frame into

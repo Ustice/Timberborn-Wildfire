@@ -11,7 +11,7 @@ import presentation
 from compare import audit_trial, local_schedule, paired_conditions
 from frame_clock import FireClock, saved_clock
 from population import read_population
-from recording import check_steam_pair, digest, require
+from recording import check_steam_pair, check_timing_protocol, digest, require
 
 SCHEMA = """
 CREATE TABLE runs(
@@ -45,32 +45,43 @@ CREATE TABLE collections(
 ) WITHOUT ROWID;
 CREATE VIEW windows AS
   SELECT run,tick,max(CASE WHEN offset=0 THEN unity_ms END) AS tick_ms,
-         max(unity_ms) AS peak_ms, count(*) AS frames, sum(unity_ms>=25) AS slow_frames
+         max(unity_ms) AS peak_ms, count(*) AS frames, sum(unity_ms>=25) AS slow_frames,
+         min(CASE WHEN unity_ms>=25 THEN offset END) AS first_slow_offset
   FROM frames GROUP BY run,tick;
 CREATE VIEW steady AS
-  SELECT version,ticks.*,tick_ms,peak_ms,frames,slow_frames
+  SELECT version,ticks.*,tick_ms,peak_ms,frames,slow_frames,first_slow_offset
   FROM ticks JOIN windows USING(run,tick) JOIN runs USING(run)
   WHERE (tick-1)%96 BETWEEN 2 AND 94;
 """
 
 
-def record(db, folder, mode, trial, clock, seal, origin):
-    # The control has no fire, but must use the same saved phase to mark
-    # when each player would have stepped.
+def record_ticks(db, run, folder, trial, clock):
+    # Use the player's schedule even for a control where no fire code ran.
+    if not (folder / "tick-phases").exists():
+        db.executemany("INSERT INTO ticks(run,tick,speed,due,callback_ms) VALUES(?,?,?,?,?)", (
+            (run, r.last, 1 + r.first // 96, clock.steps(r.last) != clock.steps(r.first), r.ms)
+            for r in trial.rows if r.ticks))
+        return ()
+
     costs = phases.read(folder, clock)
+    db.executemany("INSERT INTO ticks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+        (run, tick, c["speed"], c["due"],
+         c["total"], c["before"], c["regularToLate"], c["lateToScheduling"],
+         c["after"], c["buckets"], *(c.get(k) for k in phases.TAIL_TIMINGS))
+        for tick, c in enumerate(costs, 1)))
+    return phases.timings(costs)
+
+
+def record(db, folder, mode, trial, clock, seal, origin):
     windows = frame_windows.read(folder, 288, clock)
-    require(len(costs) == 288 and len(windows) == 287, "Incomplete speed sweep")
+    require(len(windows) == 287, "Incomplete speed sweep")
     steam = json.loads((folder / "steam-build.json").read_text())
     package = digest(folder / "player-package.json") if mode == "wildfire" else None
     row = db.execute("INSERT INTO runs VALUES(NULL,?,?,?,?,?,?,?,?,?,?)", (
         folder.name, steam.get("mod", "control"), package, seal, clock.saved_step,
         clock.phase, origin, steam["build"], trial.conditions["display"], json.dumps(trial.graphics)))
     run = row.lastrowid
-    db.executemany("INSERT INTO ticks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (
-        (run, tick, c["speed"], c["due"],
-         c["total"], c["before"], c["regularToLate"], c["lateToScheduling"],
-         c["after"], c["buckets"], *(c.get(k) for k in phases.TAIL_TIMINGS))
-        for tick, c in enumerate(costs, 1)))
+    timings = record_ticks(db, run, folder, trial, clock)
     # Unity reports the interval one frame later. The existing reader handles
     # this offset and drops the incomplete last tick. CPU timings can end early.
     db.executemany("INSERT INTO frames VALUES(?,?,?,?,?)", (
@@ -81,16 +92,11 @@ def record(db, folder, mode, trial, clock, seal, origin):
         for i, r in enumerate(trial.rows, 1) if r.collections))
     if (folder / "presentation").exists():
         brackets = presentation.read(folder)
-        # Both readers validate their own timeline. Check the actual frame
-        # numbers too before joining them on tick, even at a fixed frame rate.
-        unity = (int(row.split()[1]) for row in (folder / "unity.tsv").read_text().splitlines())
-        ends = [int(row.split()[5]) for row in (folder / "phases.tsv").read_text().splitlines()]
-        require(list(dict.fromkeys(unity)) == [0, *ends], "Mismatched presentation tick frames")
         db.executemany("INSERT INTO presentation VALUES(?,?,?,?,?,?,?,?,?,?,?)", (
             (run, r.tick, r.to_end_ms, r.after_end_ms, r.prior_wait_ms,
              r.timing.wait_ms, r.timing.render_ms, r.timing.gpu_ms, r.gap, r.offset, r.following)
             for r in brackets))
-    return phases.timings(costs)
+    return timings
 
 
 def build(db, players, control=None, resumed=False):
@@ -108,13 +114,11 @@ def build(db, players, control=None, resumed=False):
     if control is not None:
         trials.append((control, "control"))
     require(len({p.name for p, _ in trials}) == len(trials), "Repeated trial name")
-    has_presentation = (first / "presentation").exists()
     reference = None
     for folder, mode in trials:
         require((folder / "local-source").read_text() == seal, "Different local sources")
         require(not (folder / "step-times.tsv").exists(), "Extra step instrumentation")
-        require((folder / "presentation").exists() == (folder / "presentation.tsv").exists()
-                == has_presentation, "Mixed or missing presentation timings")
+        check_timing_protocol(first, folder, sweep=True)
         check_steam_pair(first, folder, roles=("wildfire", mode))
         trial = audit_trial(folder, mode, 288, local_source=seal, sweep=True,
                             fire=clock if resumed and mode == "wildfire" else None)
