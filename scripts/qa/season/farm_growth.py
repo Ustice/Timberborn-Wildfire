@@ -93,9 +93,16 @@ def owners(opening, closing, events, ticks, occupied):
     return identities, {standing[k] for k in recruits}, retired
 
 
+def original_growth(source, world):
+    # Newly planted crops can have different identities and planting times.
+    # Mature plants can lose the Growable component altogether.
+    return {owner: entity["Components"]["Growable"] for owner, entity in world.items()
+            if owner in source and "Growable" in entity["Components"]}
+
+
 def compare(opening, reference, candidate, baseline, events, *, ticks=64, soil=((), ())):
-    key, a, _ = reference
-    current, b, _ = candidate
+    key, a, reference_world = reference
+    current, b, candidate_world = candidate
     require(key[0] == current[0], "Fire header changed")
     require(not a.pending and not b.pending and a.air == b.air, "Pending changes or transport differ")
     pairs = Counter(zip(a.targets, b.targets, strict=True))
@@ -107,6 +114,12 @@ def compare(opening, reference, candidate, baseline, events, *, ticks=64, soil=(
     right, second, gone = owners(opening, candidate, events, ticks, counts_b)
     require(retired == gone, "Different original owners retired")
     require(set(left.values()) - first == set(right.values()) - second, "Missing or extra owner")
+
+    # The short trial can autosave a native tick later at the same fire step.
+    if key[1] == current[1]:
+        source = opening[2]
+        require(original_growth(source, reference_world) == original_growth(source, candidate_world),
+                "Original plant growth changed at the same native tick")
 
     # Add each run's unique plants to the other run's vacant cells.
     # The resulting materials must agree everywhere. Compare actual target
@@ -226,6 +239,8 @@ def replay(base, other, ticks=64):
     candidate, events, second = closing(other, ticks)
     left, right, changed = compare(opening, reference, candidate, baseline, events, ticks=ticks,
                                    soil=(first, second))
+    if reference[0][1] != candidate[0][1]:
+        print("Skipped native growth comparison because the autosaves are one native tick apart.")
     print("Reference only", left, "candidate only", right, "renumbered cells", changed,
           "same closing wind", reference[0][2] == candidate[0][2])
 

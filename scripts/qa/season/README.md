@@ -522,7 +522,11 @@ The comparison checks all material, transport, companion, slot and target
 planes after accounting for those plants and matching new owners by species
 and position. Original bindings must stay intact.
 
-The short run can save at tick 64 or 65 with the corresponding fire phase.
+At the same native tick, every original plant must have the same saved
+`Growable` data, including whether the component is still present. New
+plants can start growing at different times. The short run can save at
+tick 64 or 65 with the corresponding fire phase. If those ticks differ,
+the checker reports that it skipped the growth comparison.
 The long run must reach tick 240 and fire step 44212. Wind can differ between
 runs. Use a held wind for plume comparisons.
 
