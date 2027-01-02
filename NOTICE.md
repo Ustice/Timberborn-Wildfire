@@ -22,6 +22,8 @@ The music license covers only rights Jason Kleinberg can grant. It excludes Timb
 
 The [MIT License](https://github.com/Ustice/Timberborn-Wildfire/blob/main/LICENSE) applies only to Jason Kleinberg’s original Wildfire code and tools, including the simulation, shader programs, game integration, tests and development scripts.
 
+Wildfire embeds [Counterpoint](https://github.com/Ustice/Counterpoint) by Jason Kleinberg, also under the [MIT License](https://github.com/Ustice/Counterpoint/blob/v0.1.0-preview.1/LICENSE).
+
 The MIT grant excludes game data and assets, artwork, models, icons, screenshots, recordings, promotional material and third-party content. This includes those materials in source projects, reference folders, generated files and compiled bundles. The license on a tool does not grant rights to its inputs or to artwork it exports.
 
 Retain the copyright and permission notice when redistributing the covered software. See the [release inventory](https://github.com/Ustice/Timberborn-Wildfire/blob/main/docs/release/asset-sources.md) for the provenance of non-code assets.

@@ -4,7 +4,11 @@
 
 ## Reuse the playback engine
 
-[Counterpoint](../../src/Ustice.Counterpoint/README.md) is the standalone MIT-licensed .NET library behind the layered player. Its preview package includes the mixer and stereo WAV reader. The [Wildfire adapter](../../src/Wildfire.Timberborn/Audio/IncidentMixer.cs) shows how to map gameplay to sections, layer levels and endings. The authoring kit below is separate.
+[Counterpoint](https://github.com/Ustice/Counterpoint) is the standalone MIT-licensed .NET library behind the layered player. Its preview package includes the mixer and stereo WAV reader. The [Wildfire adapter](../../src/Wildfire.Timberborn/Audio/IncidentMixer.cs) shows how to map gameplay to sections, layer levels and endings. [Conduct Embers on the Wind in a browser](https://ustice.github.io/Counterpoint/). The authoring kit below is separate.
+
+[Counterpoint.targets](../../build/Counterpoint.targets) downloads the [pinned NuGet package](https://github.com/Ustice/Counterpoint/releases/tag/v0.1.0-preview.1) once per intermediate build directory, checks its SHA-256 and embeds its four C# files privately. The game never downloads the engine. No extra mod or DLL is required. Engine development and unit tests live in Counterpoint.
+
+Run `dotnet test tests/Wildfire.Music.Tests -c Release` to exercise the adapter and the shipped music without Timberborn. For an offline engine import, pass `-p:CounterpointPackage=/absolute/path/to/Ustice.Counterpoint.0.1.0-preview.1.nupkg` to the build or test command. The same checksum applies. To upgrade, review the release, update its version and digest together in the targets file, and run the portable and native music tests.
 
 ## Sharing and remixing
 
