@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from presentation import align, aligned_cpu_frames, brackets, crossings, measurements, present_pairs, summarize_group
+from presentation import align, aligned_cpu_frames, brackets, compare_frames, measurements, present_pairs, summarize_group
 
 
 class PresentationTests(unittest.TestCase):
@@ -39,20 +39,31 @@ class PresentationTests(unittest.TestCase):
         row = self.sample()
         self.assertEqual((row.prior_wait_ms, row.to_end_ms, row.after_end_ms), (7, 10.25, 5.75))
 
-    def test_crossings_pair_before_taking_medians_and_separate_both_directions(self):
+    def tick_frames(self, *timings):
         base = self.sample()
+        return [replace(base, tick=tick, timing=replace(base.timing, frame_ms=cpu),
+                        to_end_ms=end, after_end_ms=cpu - end)
+                for tick, (cpu, end) in enumerate(timings, 3)]
 
-        def sample(tick, cpu, tail):
-            return replace(base, tick=tick, timing=replace(base.timing, frame_ms=cpu),
-                           to_end_ms=tail, after_end_ms=cpu - tail)
+    def test_paired_frame_costs_include_ticks_that_stay_on_the_same_side_of_25_ms(self):
+        previous = self.tick_frames((30, 20), (36, 18), (16, 10), (16, 10))
+        current = self.tick_frames((30, 15), (27, 19), (17, 11), (15, 9))
+        changes = [dict(speed=1, due=i != 6, regularToScheduling=i) for i in range(1, 7)]
+        report = compare_frames(previous, current, changes)
+        self.assertEqual(report["cpuFrameCrossings"], [])
+        off, due = report["cpuFramePairs"]
+        self.assertEqual((off["due"], off["count"], off["medianChangeMs"]["cpuFrame"]), (False, 1, -1))
+        self.assertEqual((due["speed"], due["due"], due["count"]), (1, True, 3))
+        change = due["medianChangeMs"]
+        self.assertEqual((change["startToEndCallback"], change["endCallbackToNextFrame"]), (1, 0))
+        self.assertEqual((change["regularToScheduling"], change["cpuFrame"]), (4, 0))
 
-        previous = [sample(i, cpu, tail) for i, (cpu, tail) in enumerate(
-            [(24.9999, 12), (16, 8), (16, 13), (27, 12), (25, 15), (16, 12)], 3)]
-        current = [sample(i, cpu, tail) for i, (cpu, tail) in enumerate(
-            [(25, 10), (27, 9), (28, 13), (16, 8), (26, 18), (16, 13)], 3)]
+    def test_crossings_pair_before_taking_medians_and_separate_both_directions(self):
+        previous = self.tick_frames((24.9999, 12), (16, 8), (16, 13), (27, 12), (25, 15), (16, 12))
+        current = self.tick_frames((25, 10), (27, 9), (28, 13), (16, 8), (26, 18), (16, 13))
         changes = [dict(speed=1, due=i != 6, regularToScheduling=i) for i in range(1, 9)]
-        self.assertEqual(crossings(previous, previous, changes), [])
-        groups = crossings(previous, current, changes)
+        self.assertEqual(compare_frames(previous, previous, changes)["cpuFrameCrossings"], [])
+        groups = compare_frames(previous, current, changes)["cpuFrameCrossings"]
         self.assertEqual(len(groups), 2)
         slow = next(g for g in groups if g["due"])
         self.assertEqual(slow, dict(speed=1, due=True, slowIn="current", count=3,
@@ -75,7 +86,7 @@ class PresentationTests(unittest.TestCase):
         slow = sample(cpu=27, wait=11, prior=1, gpu=12, gap=22)
         fast = sample(cpu=17, wait=3, prior=6, gpu=14, gap=23)
         for before, after, sign in [(fast, slow, 1), (slow, fast, -1)]:
-            group, = crossings([before], [after], changes)
+            group, = compare_frames([before], [after], changes)["cpuFrameCrossings"]
             delta = group["medianChangeMs"]
             self.assertEqual(delta["priorFrameWait"], -5 * sign)
             self.assertEqual(delta["tickFrameWait"], 8 * sign)
@@ -85,9 +96,9 @@ class PresentationTests(unittest.TestCase):
     def test_crossings_reject_different_ticks_or_unpaired_samples(self):
         frame = self.sample()
         with self.assertRaisesRegex(ValueError, "tick"):
-            crossings([frame], [replace(frame, tick=5)], [])
+            compare_frames([frame], [replace(frame, tick=5)], [])
         with self.assertRaises(ValueError):
-            crossings([frame], [], [])
+            compare_frames([frame], [], [])
 
     def pairs(self):
         return present_pairs(list(brackets(self.trace, "\n".join(self.rows), self.tick)))

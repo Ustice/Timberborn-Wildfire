@@ -262,12 +262,16 @@ where the two coincide.
 
 ### Where did the extra time go?
 
-In presentation sweeps, `frameWindows.cpuFrameCrossings` compares the
-recorder with Wildfire. With `--previous`, look under `changeFromPrevious`
-for the same comparison between builds, including on resumed saves.
-Each group contains ticks where only the run named by `slowIn` reached
-25 ms on the CPU frame. An empty list means no crossings. Both runs
-can still be slow.
+For presentation sweeps, start with `frameWindows.cpuFramePairs`. It
+compares the recorder with Wildfire at every matched tick, grouped by
+speed and whether a fire step was due. A callback can get shorter while
+the frame still takes 33 ms. Check whether time after the callback grew.
+
+`frameWindows.cpuFrameCrossings` narrows the comparison to ticks where
+only the run named by `slowIn` reached 25 ms on the CPU frame. An empty
+list means no crossings. Both runs can still be slow. With `--previous`,
+look under `changeFromPrevious` for both comparisons between builds,
+including on resumed saves.
 
 Read `medianChangeMs` as current minus previous at matching ticks.
 `startToEndCallback` and `endCallbackToNextFrame` split the CPU frame

@@ -138,7 +138,7 @@ if __name__ == "__main__":
         summary["presentation"] = dict(control=presentation.summarize(control_frames, a),
                                        wildfire=presentation.summarize(current_frames, b))
         if windows is not None:
-            windows["cpuFrameCrossings"] = presentation.crossings(control_frames, current_frames, deltas)
+            windows.update(presentation.compare_frames(control_frames, current_frames, deltas))
     if args.previous is not None:
         prior = compare_local(args.control, args.previous)
         previous = read(args.previous)
@@ -150,6 +150,6 @@ if __name__ == "__main__":
         if current_frames is not None:
             prior_frames = presentation.read(args.previous)
             summary["presentation"]["previous"] = presentation.summarize(prior_frames, previous)
-            comparison["cpuFrameCrossings"] = presentation.crossings(prior_frames, current_frames, changes)
+            comparison.update(presentation.compare_frames(prior_frames, current_frames, changes))
         summary["changeFromPrevious"] = comparison
     print(json.dumps(summary, indent=2))

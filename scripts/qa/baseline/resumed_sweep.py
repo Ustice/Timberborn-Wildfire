@@ -60,7 +60,7 @@ def report(folder, previous=None):
     if current_frames is not None:
         prior_frames = presentation.read(previous)
         result["previousPresentation"] = presentation.summarize(prior_frames, prior_costs)
-        comparison["cpuFrameCrossings"] = presentation.crossings(prior_frames, current_frames, deltas)
+        comparison.update(presentation.compare_frames(prior_frames, current_frames, deltas))
     result["changeFromPrevious"] = comparison
     return result
 

@@ -169,16 +169,15 @@ def summarize_group(group):
                 presentPairs=present_pairs(group))
 
 
-def crossings(previous, current, deltas):
-    """Locate CPU frame changes at the same tick on two aligned sweeps."""
-    groups = defaultdict(list)
+def compare_frames(previous, current, deltas):
+    """Pair before grouping so a slower callback and a shorter tail can offset each other."""
+    pairs = defaultdict(list)
+    crossings = defaultdict(list)
     for a, b in zip(previous, current, strict=True):
         require(a.tick == b.tick, "Different presentation ticks")
-        if (a.timing.frame_ms >= 25) == (b.timing.frame_ms >= 25):
-            continue
         phase = deltas[a.tick - 1]
-        slow = "current" if b.timing.frame_ms >= 25 else "previous"
-        groups[phase["speed"], phase["due"], slow].append(dict(
+        speed, due = phase["speed"], phase["due"]
+        change = dict(
             priorFrameWait=b.prior_wait_ms - a.prior_wait_ms,
             tickFrameWait=b.timing.wait_ms - a.timing.wait_ms,
             gpuFrame=b.timing.gpu_ms - a.timing.gpu_ms,
@@ -186,8 +185,19 @@ def crossings(previous, current, deltas):
             regularToScheduling=phase["regularToScheduling"],
             startToEndCallback=b.to_end_ms - a.to_end_ms,
             endCallbackToNextFrame=b.after_end_ms - a.after_end_ms,
-            cpuFrame=b.timing.frame_ms - a.timing.frame_ms))
+            cpuFrame=b.timing.frame_ms - a.timing.frame_ms)
+        pairs[speed, due].append(change)
+        if (a.timing.frame_ms >= 25) != (b.timing.frame_ms >= 25):
+            slow = "current" if b.timing.frame_ms >= 25 else "previous"
+            crossings[speed, due, slow].append(change)
 
-    return [dict(speed=speed, due=due, slowIn=slow, count=len(rows),
-                 medianChangeMs={k: round(median(row[k] for row in rows), 3) for k in rows[0]})
-            for (speed, due, slow), rows in sorted(groups.items())]
+    def summarize_changes(rows):
+        return dict(count=len(rows), medianChangeMs={
+            k: round(median(row[k] for row in rows), 3) for k in rows[0]
+        })
+
+    return dict(
+        cpuFramePairs=[dict(speed=speed, due=due, **summarize_changes(rows))
+                       for (speed, due), rows in sorted(pairs.items())],
+        cpuFrameCrossings=[dict(speed=speed, due=due, slowIn=slow, **summarize_changes(rows))
+                           for (speed, due, slow), rows in sorted(crossings.items())])
