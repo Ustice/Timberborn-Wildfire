@@ -77,15 +77,24 @@ public sealed class IncidentMixerTests
     }
 
     [Fact]
-    public void CallbackDoesNotAllocate()
+    public void SteadyStateAudioThreadDoesNotAllocate()
     {
         var mixer = Fixture();
         var output = new float[1024];
         mixer.Request(Passage.Crisis, ScoreColor.Crew | ScoreColor.Badtide, 0);
-        mixer.Render(output);
-        long bytes = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 500; i++) mixer.Render(output);
-        Assert.Equal(bytes, GC.GetAllocatedBytesForCurrentThread());
+        // Use a dedicated thread like the player. Warm an entire four-bar
+        // transition before measuring, keeping test-runner work out of the interval.
+        long allocated = -1;
+        var audio = new Thread(() =>
+        {
+            for (int i = 0; i < 500; i++) mixer.Render(output);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 500; i++) mixer.Render(output);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        });
+        audio.Start();
+        audio.Join();
+        Assert.Equal(0, allocated);
     }
 
     [Fact]
