@@ -80,6 +80,30 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void SparseExclusionsAndWaterCannotReuseOwnersAcrossBodyPages()
+    {
+        static Guid Id(int n) => new(n, 0, 0, new byte[8]);
+        var environment = new TimberbornInitialEnvironmentCapture(new(257, 1, 2), [], [], []);
+        var rows = Enumerable.Range(0, 257).Select(i =>
+        {
+            var id = Id(2 * i + 1);
+            return (Body: Tree(id, i), Roles: new TimberbornBodyInventoryDeclarations(id, []));
+        }).ToArray();
+        TimberbornInitialWorldCapture Read(Guid exclusion, Guid source) =>
+            TimberbornInitialWorldCapture.FromOrdered(rows, row => row.Body, row => row.Roles,
+                [new(exclusion, "Pine", TimberbornInitialCaptureExclusion.Deleted)],
+                [new(source, "WaterSource", false, [new(new(0, 0, 0), 257)])], environment);
+
+        Assert.Equal(rows.Length, Read(Id(256), Id(514)).Bodies.Count);
+        foreach (int slot in new[] { 0, 127, 128, 256 })
+        {
+            var owner = rows[slot].Body.EntityId;
+            Assert.Throws<ArgumentException>(() => Read(owner, Id(514)));
+            Assert.Throws<ArgumentException>(() => Read(Id(256), owner));
+        }
+    }
+
+    [Fact]
     public void WaterCannotShareAnOwnerWithAnotherSourceAnExclusionOrMaterial()
     {
         var world = ObserveBodies([Tree(A, 3)]).CurrentWorld;
