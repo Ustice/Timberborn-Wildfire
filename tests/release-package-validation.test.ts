@@ -348,6 +348,8 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
       encoding: "utf8",
       env: {
         ...process.env,
+        // MSBuild also imports compiler symbols directly, independently of the QA properties.
+        DefineConstants: "WILDFIRE_DEVELOPMENT_QA;WILDFIRE_STEP_MESSAGES",
         ForestDrill: trial,
         WildfireLocalTrace: trial,
         WildfireStartupTrial: trial,
@@ -359,7 +361,7 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
     });
     const { Properties, Items } = JSON.parse(readFileSync(result, "utf8"));
     return {
-      flags: Properties.DefineConstants.match(/\bWILDFIRE_\w+/g) ?? [],
+      flags: String(Properties.DefineConstants).split(/[;,\s]+/u),
       probe: Items.Compile.some(({ Filename }: { Filename: string }) => Filename === "DeliveryPlanProbe"),
     };
   }
@@ -370,7 +372,11 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   expect(trialBuild.flags).toContain("WILDFIRE_DAMAGE_WORKER");
   expect(trialBuild.flags).toContain("WILDFIRE_SOAP_TRACE");
   expect(trialBuild.probe).toBe(true);
-  expect(evaluate(true)).toEqual({ flags: [], probe: false });
+  const player = evaluate(true);
+  expect(player.flags).toContain("TRACE");
+  expect(player.flags).toContain("RELEASE");
+  expect(player.flags.filter(flag => flag.startsWith("WILDFIRE_"))).toEqual([]);
+  expect(player.probe).toBe(false);
 }, 60_000);
 
 // Run the actual preflight in an isolated checkout with no Steam commands on PATH.

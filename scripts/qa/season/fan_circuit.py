@@ -14,8 +14,10 @@ def sensor_peaks(air):
     smoke = contamination = 0
     for x, y, z in product(*box):
         word = air[x + 128 * (y + 128 * z)]
-        smoke = max(smoke, (word >> 3) & 7)
-        contamination = max(contamination, (word >> 6) & 7)
+        density = (word >> 3) & 7
+        if density:
+            smoke = max(smoke, density)
+            contamination = max(contamination, (word >> 6) & 7)
     return smoke, contamination
 
 
@@ -38,10 +40,14 @@ def check_wire(entities, connected, taint=False, threshold=3, *, smoke=0, contam
 
 def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):
     require(len(rows) == 31, "Incomplete circuit")
+    # Early smoke-only recordings omitted the entire contamination column.
+    check_grade = taint or fire_threshold is not None or any("taint" in row for row in rows)
+    plume_grade = 5 if fire_threshold is None else 0
     shaft = []
     for i, row in enumerate(rows):
-        if taint:
-            require(row.get("taint") == (5 if row["smoke"] else 0), "Missing or mixed contamination")
+        if check_grade:
+            require(row.get("taint") == (plume_grade if row["smoke"] else 0),
+                    f"Missing or wrong contamination at sample {i}")
         active = row["taint"] >= 1 if taint else row["smoke"] >= (fire_threshold or 3)
         require(row["circuit"] == i and 0 <= row["smoke"] <= 7 and row["signal"] == int(active),
                 "Invalid sensor output")
@@ -55,14 +61,11 @@ def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):
             require(load == 50, f"Fixed fan stopped at sample {i}")
         require(0 <= row["credit"] < 1000, "Invalid circuit credit")
         shaft.append(round(1000 * supply / demand) if load else 0)
-    # The final save in these trials has a clean sensor. The earliest
-    # smoke-only traces omitted the contamination column.
-    require(rows[-1]["smoke"] == rows[-1].get("taint", 0) == 0, "Sensor did not clear before the save")
+    require(rows[-1]["smoke"] == 0, "Sensor did not clear before the save")
     require(rows[-1]["credit"] == final, "Circuit credit lost on save")
     if fire_threshold is not None:
         # A single warehouse fire can sustain smoke across the whole middle
         # of the run. The two-pulse timing test below only fits injected smoke.
-        require(all(row["taint"] == 0 for row in rows), "Unexpected contamination")
         require(any(r["smoke"] for r in rows), "Warehouse smoke missed the sensor")
         signal = [r["signal"] for r in rows]
         require(not signal[0] and not signal[-1] and any(signal) == (fire_threshold < 7),
@@ -74,6 +77,19 @@ def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):
 
     require(cycles([r["signal"] for r in rows]), "Missing smoke transition")
     return shaft
+
+
+def check_sensor_coverage(samples, circuit_rows):
+    """Native automation samples the settled street before the next fire step."""
+    for i, (before, reading) in enumerate(zip(samples, circuit_rows[1:]), 1):
+        # The sensor covers y=57..61 along the fan line at x=70, z=17.
+        # Each covered cell holds at most the observed peak. Only totals
+        # are recorded, so allow full density beyond the fifth cell.
+        peak = reading["smoke"]
+        covered = min(before["reach"], 5)
+        outside = before["reach"] - covered
+        require(before["near"] <= 2 * peak and before["downstream"] <= (covered - 2) * peak + outside * 7,
+                f"Sensor peak too low for the previous fan strip at sample {i}")
 
 
 def check_strokes(samples, circuit_rows, initial):

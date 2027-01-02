@@ -10,6 +10,7 @@ from district_weather import read_wind
 from fan import audit, records
 from fan_circuit import check_wire, sensor_peaks
 from fan_drive import saved_drive as saved_drive, street_drive  # Archived comparisons also import saved_drive here.
+from fire_clock import check_elapsed
 from rebuild import read_save
 from saved_stock import stock
 from traffic import audit as audit_traffic, logs_in_transit
@@ -187,6 +188,8 @@ def compare(base, restart):
     compare_steps(original, resumed, checkpoint.tick)
     paths = [folder / "after.timber" for folder in (base, restart)]
     left, right = (Reading(path, 128) for path in paths)
+    check_elapsed(checkpoint, right, resumed.steps)
+    require(left.seed == right.seed == checkpoint.seed, "Fire seed changed across the fan checkpoint")
     require(left.tick == right.tick == original.rows[-1]["tick"] and
             (left.time, left.phase, left.cells, left.air) == (right.time, right.phase, right.cells, right.air),
             "Final clock or fire fields changed")

@@ -6,7 +6,13 @@
   <Choose>
     <!-- Player packages omit routine tick strings and the private frame recorder.
          The normal event, warning and failure sinks remain active. -->
-    <When Condition="'$(WildfireReleasePackage)' == 'true'" />
+    <When Condition="'$(WildfireReleasePackage)' == 'true'">
+      <!-- MSBuild imports DefineConstants from the shell into the mod, tests and
+           observer. Keep the C# SDK default before each adds its own symbols. -->
+      <PropertyGroup>
+        <DefineConstants>TRACE</DefineConstants>
+      </PropertyGroup>
+    </When>
     <When Condition="'$(WildfireQuietTrace)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireFrameTrace)' == 'true' And '$(WildfireStageTrace)' != 'true' And '$(WildfireVerifyProjection)' != 'true'">
       <PropertyGroup>
         <DefineConstants>$(DefineConstants);WILDFIRE_QUIET_TRACE</DefineConstants>

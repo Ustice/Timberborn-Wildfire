@@ -111,9 +111,14 @@ or haul water. An empty pond does not rule out other natural sources.
 
 Each unused bucket must immediately credit one unit to a district tank or
 the Fire Bell return rack, including after a reload. The rack cannot supply
-emergency pickups. Older crossing recordings (`bell-watch` set to `1`)
-watched only the tanks. They report unmatched returns as unverified.
-New recordings (`stores`) fail if any storage receipt is missing.
+emergency pickups. Each intermediate save has a marker in the inventory
+event stream. At that marker the replay checks every tank, the rack and
+which volunteers carry a bound unit of water. A rendered duty sample can
+fall on either side of a save at the same fire tick.
+
+The `bell-watch` value identifies the evidence available. Current runs use
+`checkpoints`. Archived `stores` runs check receipts and opening and closing
+stock. Tank-only runs (`1`) report unmatched returns as unverified.
 Keep the private saves, ledger and traces out of the release.
 
 For each pair run `python3 -B scripts/qa/season/bell_cost.py OFF_FOLDER ON_FOLDER`
@@ -517,7 +522,11 @@ The comparison checks all material, transport, companion, slot and target
 planes after accounting for those plants and matching new owners by species
 and position. Original bindings must stay intact.
 
-The short run can save at tick 64 or 65 with the corresponding fire phase.
+At the same native tick, every original plant must have the same saved
+`Growable` data, including whether the component is still present. New
+plants can start growing at different times. The short run can save at
+tick 64 or 65 with the corresponding fire phase. If those ticks differ,
+the checker reports that it skipped the growth comparison.
 The long run must reach tick 240 and fire step 44212. Wind can differ between
 runs. Use a held wind for plume comparisons.
 
@@ -1255,7 +1264,7 @@ at step 31. At step 60 the oak had 13 fuel left and no flame.
 
 ### Two sprays from one Warden tank
 
-Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The auditor checks the first wet cell, the equipment and station before and between shots, a bubble capture, the distinct applications and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.
+Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The fresh run and both reloads compare station stock and the loaded tank through every water shot. Foam must leave the tank full. Each empty tank must match a committed water shot on the same fire step. The fresh run also checks the first wet cell, a bubble capture and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.
 
 Set `WILDFIRE_FOAM_PANEL=1` alongside `WILDFIRE_WARDEN_FOAM=1` to select the first loaded Warden. The observer checks the same worker and hidden freight line across both commitments. The audit requires the two-spray, one-spray and empty labels in the corresponding intervals and a screenshot of each state. Leave this off for matched timing runs.
 
@@ -1377,7 +1386,11 @@ plant's disappearance for the depletion checkpoint. Follow the original
 plant’s completion event and the same farmer’s hands. In the dry trial the
 farmer gets no wheat and immediately reserves a different live plant for the
 same farm. In the damp control the original harvest pays three wheat and
-the farmer has released the claim at that checkpoint.
+the farmer has released the claim at that checkpoint. Compare both saved
+checkpoints with the fire clock and field history. Flames must reach the
+dry plant between reservation and depletion. A replacement can occupy the
+same tile by the time of the depletion save. Check the original plant’s
+cuts, loose goods, reservation and payout through the last observation.
 
 ### Warehouse water supply
 
@@ -1735,7 +1748,10 @@ python3 -B scripts/qa/season/runoff.py compare START_FOLDER RESUME_FOLDER
 Only the first run adds ash. Save after the first contaminated dose,
 then follow a clean deposit and another contaminated dose. Compare
 the saved ash, native water in both layers, washout order, contamination
-volume and the number of new runoff warnings across reload. These three
+volume and the number of new runoff warnings across reload. The paused
+save must preserve depth, overflow and concentration in all six columns.
+After flow resumes, allow rounding below 0.00001 per reading and
+per column’s contamination volume. These three
 deposits are the only ash in this fixture. Check the full packed field for
 stray ash or contamination and compare each surviving deposit’s history.
 The audit uses the saved fire interval remainder to check every completion against
@@ -2327,6 +2343,12 @@ trial ID as the parent for `run` and `stop` (contaminated smoke), then
 Pausing the wheel can send its workers onto the road under test. Both runs
 must keep the same crew assigned to the wheel. Their movements may differ.
 
+For street and vertical plume runs, keep `player-dispatch.tsv`. Check each
+completion against the opening fire phase, including steps before the
+first smoke reading. The last sample must match the last dispatch and
+the saved settlement time and fire phase. On a warehouse reload, check
+the remaining steps again from the phase saved during the pulse.
+
 For vertical airflow, run `fan.ts <wheel-trial> updraft` to select **Blow
 smoke upward** and save while paused. Run `reload-updraft` and `reload-level`
 from that same updraft trial. Only the level control switches back. Compare
@@ -2441,15 +2463,21 @@ Two plumes each deliver four five-band pulses across three cells at
 two-step intervals. Inspect signal, shaft demand, power and route hazards
 separately. The sensor must switch on for both plumes and off between
 them. The [circuit check](fan_circuit.py) compares the connected fan’s
-50 HP demand with the signal at every sample. The disconnected control
-must draw 50 HP throughout. Both must keep the same sensor across the
-run. The paired runs must agree on supply, weather and the saved
+50 HP demand with the signal at every sample. Both sensor modes must
+report grade five while smoke is present and zero in clean air. The
+disconnected control must draw 50 HP throughout. Keep the same sensor
+across each run. Paired runs must agree on supply, weather and the saved
 starting conditions. `offDuringHazard` counts hazardous street readings
 that coincide with zero fan power.
 
-For the shared wheel tests here and in the warehouse, check the fan's
-fraction on every step. Use the **previous** street reading and the power
-at the **current** step. The fraction holds while the fan is off or the
+For the shared wheel tests here and in the warehouse, compare the
+sensor peak with the previous step's fan strip. The sensor covers
+the first five tiles. Eight smoke bands across the two inlet tiles
+require a peak of at least four, even though three would also start
+the fan.
+
+Check the fan's fraction on every step using the **previous** street
+reading and **current** power. The fraction holds while the fan is off or the
 strip is empty. An open stroke adds twice the power in thousandths and
 keeps the remainder after whole bands move. These tests require smoke in
 the first two cells and fewer than seven bands downstream whenever a

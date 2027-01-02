@@ -83,8 +83,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // Only for an already admitted harvested tree. The game thread checks
         // its model and lifecycle again, even if the stored logs have not moved.
-        internal bool MatchesLiveRemnant(CapturedNativeBody facts) =>
-            Template is { MatchesName: true } && Life is { IsDead: true } && HasLiveStack(facts) &&
+        // MatchesStackOwner must confirm the stack and inventory share the
+        // live entity's cache. Serial checks below still test each object.
+        internal bool MatchesLiveRemnant() =>
+            Template is { MatchesName: true } && Life is { IsDead: true } &&
             Links.Cut is { } cut && TimberbornPlantEvidence.HasRemovedWood(cut) &&
             TimberbornEntityComponentCells.HasActiveCuttableLeftover(cut);
 

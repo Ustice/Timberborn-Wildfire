@@ -79,6 +79,29 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HarvestComponentsResolvingToTheSameEntityCanStillHaveSeparateCaches(bool splitInventory)
+    {
+        using var f = new Fixture(harvested: true);
+        var (stack, inventory) = f.AttachStack();
+        NativePartialYieldFixture.Set(inventory, "<ComponentName>k__BackingField", "GoodStack");
+        var matches = f.CaptureStackCheck(inventory);
+        var owner = f.Native.GroupOwner(f.Entity).GetType();
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var worker = owner.GetMethod("SharedCacheOnly", flags)!.Invoke(null, [f.Entity])!;
+        bool supported = owner.GetField("Cache", flags)!.GetValue(null) is not null;
+        Assert.Equal(supported, matches(worker));
+
+        var separate = splitInventory ? inventory : stack;
+        f.SplitCache(separate, f.Entity);
+        Assert.True(matches(f.Native.GroupOwner(f.Entity)));
+        Assert.False(matches(worker));
+        f.ShareOwner(separate);
+        Assert.Equal(supported, matches(worker));
+    }
+
+    [Theory]
     [InlineData("name")]
     [InlineData("reference")]
     [InlineData("inventory-owner")]
@@ -88,8 +111,9 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         using var f = new Fixture();
         var (stack, inventory) = f.AttachStack();
         NativePartialYieldFixture.Set(inventory, "<ComponentName>k__BackingField", "GoodStack");
-        var matches = f.CaptureStackCheck(inventory);
-        Assert.True(matches());
+        var check = f.CaptureStackCheck(inventory);
+        bool Matches() => check(f.Native.GroupOwner(f.Entity));
+        Assert.True(Matches());
 
         if (change == "name") NativePartialYieldFixture.Set(inventory, "<ComponentName>k__BackingField", "Changed");
         if (change == "inventory-owner") f.GiveForeignOwner(inventory);
@@ -102,7 +126,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             f.ShareOwner(replacement);
             NativePartialYieldFixture.Set(stack, "<Inventory>k__BackingField", replacement);
         }
-        Assert.False(matches());
+        Assert.False(Matches());
     }
 
     [Theory]
@@ -354,11 +378,11 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             return () => (bool)compare.Invoke(bindings, [Native.GroupOwner(Entity), _body])!;
         }
 
-        internal Func<bool> CaptureStackCheck(object inventory)
+        internal Func<object, bool> CaptureStackCheck(object inventory)
         {
             var (bindings, facts) = CapturePlant(inventory);
             var compare = bindings.GetType().GetMethod("MatchesStackOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            return () => (bool)compare.Invoke(bindings, [Native.GroupOwner(Entity), facts])!;
+            return owner => (bool)compare.Invoke(bindings, [owner, facts])!;
         }
 
         private FieldInfo CacheField => Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent")
@@ -366,11 +390,14 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
 
         internal void ShareOwner(object component) => CacheField.SetValue(component, CacheField.GetValue(Cuttable));
 
-        internal void GiveForeignOwner(object component)
+        internal void GiveForeignOwner(object component) =>
+            SplitCache(component, RuntimeHelpers.GetUninitializedObject(Entity.GetType()));
+
+        internal void SplitCache(object component, object owner)
         {
             var original = CacheField.GetValue(component)!;
             var foreign = RuntimeHelpers.GetUninitializedObject(original.GetType());
-            var components = new List<object>(Components) { [0] = RuntimeHelpers.GetUninitializedObject(Entity.GetType()) };
+            var components = new List<object>(Components) { [0] = owner };
             NativePartialYieldFixture.Set(foreign, "_components", components);
             NativePartialYieldFixture.Set(foreign, "_typeIndexMap", NativePartialYieldFixture.Get(original, "_typeIndexMap"));
             CacheField.SetValue(component, foreign);

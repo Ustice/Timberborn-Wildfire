@@ -4,7 +4,8 @@ from tempfile import TemporaryDirectory
 
 from foam import check_trip
 from grove import SITES
-from primer import paired_arm, same_build, schedules, spray_stops, station_draws, trial
+from primer import paired_arm, same_build, schedules, spray_stops, trial
+from warden_sprays import station_draws
 
 
 class PrimerTest(unittest.TestCase):
@@ -12,13 +13,18 @@ class PrimerTest(unittest.TestCase):
         lines = []
         for n, cell in enumerate(SITES):
             lines.extend([
+                f"WARDEN tick={2*n} staff=1 stock={4-n} fetching=False phase=Applying loaded=True reason=None status=Responding",
                 f'wildfire_warden beaver=one phase=Returning cell={cell} status="Water applied"',
                 f"wildfire_timberborn_runtime_dispatched tick={2*n} input=true",
-                f"WARDEN tick={2*n} staff=1 reason=Applied panel=label",
-                f"WARDEN tick={2*n+1} staff=1 reason=None panel=label",
+                f"WARDEN tick={2*n} staff=1 stock={4-n} fetching=False phase=Returning loaded=False reason=Applied panel=label",
             ])
         log = "\n".join(lines)
         self.assertEqual(check_trip(log, "one", SITES[0], SITES, primed=False), list(SITES))
+        for bad in (log.replace("stock=3", "stock=2", 1),
+                    log.replace("loaded=True", "loaded=False", 1),
+                    log.replace("stock=1", "stock=0")):
+            with self.assertRaisesRegex(ValueError, "station draw"):
+                check_trip(bad, "one", SITES[0], SITES, primed=False)
         with self.assertRaisesRegex(ValueError, "unexpected cartridge"):
             check_trip(log, "one", SITES[0], SITES, primed=True)
 
@@ -26,16 +32,19 @@ class PrimerTest(unittest.TestCase):
         log = '\n'.join([
             'wildfire_warden beaver=one phase=Retargeting cell=1 status="Foam applied"',
             "wildfire_timberborn_runtime_dispatched tick=612 input=true",
-            "WARDEN tick=612 staff=1 phase=Applying loaded=True reason=None",
-            "WARDEN tick=613 staff=1 phase=AwaitingApplication loaded=True reason=None",
+            "WARDEN tick=612 staff=1 stock=4 fetching=False phase=Applying loaded=True reason=None status=Responding",
+            "WARDEN tick=613 staff=1 stock=4 fetching=False phase=AwaitingApplication loaded=True reason=None status=Responding",
             'wildfire_warden beaver=one phase=Returning cell=2 status="Water applied"',
             "wildfire_timberborn_runtime_dispatched tick=614 input=true",
+            "WARDEN tick=614 staff=1 stock=4 fetching=False phase=Returning loaded=False reason=Applied status=Responding",
         ])
 
         def check(lines):
             return check_trip(lines, "one", 1, (1, 2), primed=True)
 
         self.assertEqual(check(log), [1, 2])
+        with self.assertRaisesRegex(ValueError, "station draw"):
+            check(log.replace("stock=4", "stock=5", 1))
         for invalid in ("Fetching", "Idle", "Returning"):
             with self.assertRaisesRegex(ValueError, "same tank"):
                 check(log.replace("phase=Applying", "phase=" + invalid))
@@ -76,18 +85,37 @@ class PrimerTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "oak targets"):
             schedules(foam, water[:5])
 
+    def test_water_cannot_leave_the_tank_before_the_committed_step(self):
+        approach = "WARDEN tick=601 staff=1 stock=4 fetching=False phase=Approaching loaded=True reason=None status=Responding"
+        empty = "WARDEN tick=602 staff=1 stock=4 fetching=False phase=Returning loaded=False reason=Applied status=Responding"
+        station_draws("\n".join([approach, approach, empty]), [602])
+        early = empty.replace("tick=602", "tick=601").replace("reason=Applied", "reason=None")
+        with self.assertRaisesRegex(ValueError, "station draw"):
+            station_draws("\n".join([approach, early, empty]), [602])
+
+    def test_unstaffed_station_is_only_allowed_before_the_trip(self):
+        vacant = "WARDEN tick=601 staff=0 stock=4 fetching=False phase=- loaded=False reason=- status=Waiting"
+        pickup = "WARDEN tick=601 staff=1 stock=4 fetching=False phase=Approaching loaded=True reason=None status=Responding"
+        empty = "WARDEN tick=602 staff=1 stock=4 fetching=False phase=Returning loaded=False reason=Applied status=Responding"
+        station_draws("\n".join([vacant, pickup, empty]), [602])
+        with self.assertRaisesRegex(ValueError, "unstaffed"):
+            station_draws("\n".join([pickup, vacant, empty]), [602])
+
     def test_sixth_tank_requires_an_empty_station_then_refill_then_pickup(self):
         ticks = [605, 615, 625, 635, 646, 663]
-        rows = [f"WARDEN tick={t} staff=1 stock={stock} fetching=False phase=Returning "
-                "loaded=False reason=Applied status=Responding"
-                for t, stock in zip(ticks, (4, 3, 2, 1, 0, 4))]
-        rows[5:5] = [
+        rows = []
+        for t, stock in zip(ticks, (4, 3, 2, 1, 0, 4)):
+            rows.extend([
+                f"WARDEN tick={t-1} staff=1 stock={stock} fetching=False phase=Applying loaded=True reason=None status=Responding",
+                f"WARDEN tick={t} staff=1 stock={stock} fetching=False phase=Returning loaded=False reason=Applied status=Responding",
+            ])
+        rows[10:10] = [
             "WARDEN tick=650 staff=1 stock=0 fetching=True phase=Idle loaded=False reason=NoWater status=Fetching",
             "WARDEN tick=657 staff=1 stock=5 fetching=False phase=Fetching loaded=False reason=None status=Responding",
             "WARDEN tick=657 staff=1 stock=4 fetching=False phase=Approaching loaded=True reason=None status=Responding",
         ]
         station_draws("\n".join(rows), ticks)
-        for index in (5, 6, 7):
+        for index in (10, 11, 12):
             with self.assertRaisesRegex(ValueError, "mid-fire refill"):
                 station_draws("\n".join(rows[:index] + rows[index+1:]), ticks)
         with self.assertRaisesRegex(ValueError, "station draw"):

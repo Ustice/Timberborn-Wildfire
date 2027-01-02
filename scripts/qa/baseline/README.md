@@ -41,7 +41,7 @@ On a rebuild, `index` covers preparation through starting the owner index worker
 
 Older traces can have a combined `handoff` stage. For comparisons, add `index`, `reconcile`, `index_wait` and `index_check` within each new step and compare with `index` plus `handoff` in the earlier step. Earlier inline work included validation in `index`.
 
-When membership changes, settlement timings and field paths are recorded, `fieldPaths` groups single-step frames by layout change, owner change and field path. A replacement counts once under `multiple`. Compare `+Crop` and `-Crop` separately. Only completion of a simulation kernel identifies a solver step. Cold wetness and material edits can also read back changes. Each group reports the sample count and median frame, total stage and settle times in milliseconds, including frames with collections. The settle stage includes the check for hot targets. These elapsed times cannot isolate CPU work from GPU waits.
+When membership changes, settlement timings and field paths are recorded, `fieldPaths` groups single-step frames by layout change, owner change and field path. A replacement counts once under `multiple`. Compare `+Crop` and `-Crop` separately. Only completion of a simulation kernel identifies a solver step. Cold wetness and material edits can also read back changes. Material groups split by `transfer` so a fast `initialUpload` does not mask a `deltaReadback` on the same kind of owner change. A trace without either marker reports `unknown`. Each group reports the sample count and median frame, total stage and settle times in milliseconds, including frames with collections. The settle stage includes the check for hot targets. These elapsed times cannot isolate CPU work from GPU waits.
 
 In traces with lifecycle counters, `collectionWindows` separates frames where either counter advanced from those where both did. The recorder watches `GC.MaxGeneration` over the entire frame. The runtime watches generation zero during lifecycle preparation, which covers only part of dispatch. The counters can describe different windows and generations. The peak shows the longest single-step frame with a collection reading and how much of that frame fell outside dispatch. Overlap alone cannot identify what triggered a collection or how long it took.
 
@@ -141,8 +141,9 @@ of the cost, use the paired test on a save both configurations can load intact.
 
 ### Query several replays together
 
-Build a private SQLite file from matching 288-tick phase or presentation
-recordings with Steam receipts and population counts. Use Python 3.11+
+Build a private SQLite file from matching 288-tick recordings with Steam
+receipts and population counts. Use the same mode throughout an index
+(`speeds`, `phases` or `presentation`). Use Python 3.11+
 with SQLite serialization. The output must be a new file.
 
 ```sh
@@ -159,12 +160,16 @@ On a modded save it can lose buildings or jobs even if population matches.
 Check older recordings for unreported graphics overrides before comparing.
 
 `runs` identifies each trial and package. `population` holds the shared
-schedule and counts. `ticks` records all 288 phase measurements.
+schedule and counts. `ticks` records the callback gap for all 288 ticks.
+Phase costs stay NULL for plain speed runs. When the end callback records
+a frame number, it must agree with the Unity tick frame.
 `frames` keeps individual intervals within 287 complete tick windows,
-with missing CPU measurements stored as NULL. `steady` shows ticks 3–95
-at each speed, excluding warmup and speed transitions. `collections`
-includes callback gaps between ticks. Rebuild from the original recordings
-when adding runs. Keep trial data and the index local.
+with missing CPU measurements stored as NULL. In `windows` and `steady`,
+`first_slow_offset` gives the first Unity interval of at least 25 ms,
+counting from zero on the tick frame. NULL means none crossed that threshold.
+`steady` shows ticks 3–95 at each speed, excluding warmup and speed
+transitions. `collections` includes callback gaps between ticks. Rebuild
+from the original recordings when adding runs. Keep trial data and the index local.
 
 For presentation recordings, join `steady` with `presentation` using
 `(run,tick)`. The end-of-frame callback splits the tick’s CPU frame into
@@ -195,8 +200,10 @@ ordered timestamps. The bucket duration must fit inside that interval
 and be long enough to contain all three callbacks. If several ticks land in
 one update, only the last bucket duration is available. The recorder rejects
 the run and logs the tick range, callback gap in milliseconds and collection
-count for that interval and, when available, the preceding one. A collection
-in either interval does not establish the cause of a stall.
+count for that interval and, when available, the preceding one. It also
+reports the longest completed interval before rejection, how many updates
+ago it ended and its collection count. That interval may be unrelated to
+catch-up. A collection alone does not establish the cause of a stall.
 
 `phases.paired` reports the median of Wildfire minus control at matching
 native ticks, grouped by speed and whether a fire step was due. Compare
@@ -223,9 +230,26 @@ paired differences and slow frame counts.
 
 ### How much work can fit in a tick?
 
-Use the same pinned, paused local save as the speed comparison. These
-two recorder-only runs inject delays and cannot serve as vanilla controls.
-Neither loads Wildfire gameplay.
+Use the same pinned, paused save as the speed comparison. The recorder
+adds synthetic work without loading Wildfire. Keep these trials separate
+from ordinary controls.
+
+To compare within one launch, run `bun scripts/qa/baseline/play.ts control budget-pairs`
+and then `python3 -B scripts/qa/baseline/budget.py TRIAL`. Each block of
+16 ticks tests eight delays in both directions. Each mirrored pair spends
+the same total time at once or in 2 ms slices. The order for each delay
+reverses in the next block. Pairs spanning a speed boundary are omitted.
+A pair counts as `excluded` if population or work status differs, or if
+the collection counter advances in either window (see `collectionTicks`).
+
+For each speed and delay, `singleOnly`, `spreadOnly` and `both` count pairs
+with a Unity frame of at least 25 ms anywhere in the respective windows.
+Positive `medianPeakSavingMs` favors slicing. The 0 and 2 ms pairs do
+identical work. Check those for timing noise before attributing differences
+to scheduling. The experiment measures frame budget only. Real native
+reads must still agree at the same simulation step.
+
+To repeat the **same ticks** across two launches instead, run
 
 ```sh
 bun scripts/qa/baseline/play.ts control budget

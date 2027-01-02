@@ -224,6 +224,30 @@ public sealed class OwnedAccountingCaptureTests
             Assert.Same(previous.States[crop.TargetKey], current.States[crop.TargetKey]);
     }
 
+    [Fact]
+    public void RetiringOwnersLeavesPriorAndSiblingCellLookupsIntact()
+    {
+        var crops = Crops(150);
+        int[] cells = Enumerable.Range(0, crops.Length).ToArray();
+        var first = StageCrops(crops, cells, null);
+        var left = StageCrops(Retire(0), cells, first);
+        var right = StageCrops(Retire(149), cells, first);
+        var again = StageCrops(Retire(0), cells, left);
+
+        Assert.True(again.SharesCellCoverageWith(left));
+        Assert.False(left.SuspendTarget(crops[0].TargetKey));
+        Assert.False(right.RemoveTarget(crops[149].TargetKey));
+        Assert.Equal(149, left.LastRegistrationSummary.TargetCount);
+        Assert.False(left.TryGetStateForCell(0, out _));
+        Assert.False(right.TryGetStateForCell(149, out _));
+        Assert.Equal(crops[0].TargetKey, right.TargetKeyByCellIndex[0]);
+        Assert.Equal(crops[149].TargetKey, left.TargetKeyByCellIndex[149]);
+        Assert.Equal(150, first.TargetKeyByCellIndex.Count);
+
+        OwnedConsequenceOwner[] Retire(int index) => crops.Select((crop, i) => i != index ? crop :
+            new OwnedConsequenceOwner(crop.EntityId, crop.Family, OwnedBodyRetention.RetiredNativeOwner, null)).ToArray();
+    }
+
     private static OwnedConsequenceOwner[] Crops(int count)
     {
         var profile = new OwnedNativeRestoreFixture(5).Consumer.CaptureHistory().Owners.Single().Profile;
@@ -241,10 +265,11 @@ public sealed class OwnedAccountingCaptureTests
         var history = new TimberbornOwnedConsequenceSnapshot(owners, owners.Select(o =>
             new OwnedNaturalProgress(o.EntityId, 0, false, false, false, OwnedCharredPresentation.None)), [],
             OwnedNativeDefinitionSet.WithInventoryDeclarations(bodies.Select(b => OwnedNativeDefinitionWitness.Capture(b, []))));
-        var declarations = new TimberbornInventoryDeclarationCapture(owners.Select(o =>
-            new TimberbornBodyInventoryDeclarations(o.EntityId, [])));
+        var retained = bodies.Where((_, i) => owners[i].Retention == OwnedBodyRetention.RetainedBody).ToArray();
+        var declarations = new TimberbornInventoryDeclarationCapture(retained.Select(b =>
+            new TimberbornBodyInventoryDeclarations(b.EntityId, [])));
         return TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(new(cells.Length, 1, 1),
-            history, new([]), bodies, declarations, prior);
+            history, new([]), retained, declarations, prior);
     }
 
     [Fact]

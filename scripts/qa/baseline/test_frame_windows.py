@@ -87,6 +87,28 @@ class FrameWindowsTests(unittest.TestCase):
                               cpuFirst=2, unityFirst=1, medianFramesAfterCpu=2))
         self.assertNotIn("firstOver25", summary([rows[-1]]))
 
+    def test_elapsed_time_distinguishes_a_persistent_delay_from_catch_up(self):
+        steady = (17, 16, 17, 17, 16, 17)
+        late = (29, *steady[1:])
+        recovered = (29, 16, 5, *steady[3:])
+        rows = [Window(i, True, (16,), unity, cpu_frames=cpu)
+                for i, (unity, cpu) in enumerate([(steady, late), (steady, recovered),
+                                                  (late, steady), (late, late)])]
+        short, long = summary(rows)["elapsed60Hz"]
+        self.assertEqual(short, dict(frames=2, count=4, medianCpuMs=45, medianUnityMs=39,
+                                     both=1, cpuOnly=2, unityOnly=1))
+        self.assertEqual(long, dict(frames=6, count=4, medianCpuMs=106, medianUnityMs=106,
+                                    both=1, cpuOnly=1, unityOnly=1))
+
+    def test_elapsed_time_requires_each_prefix_on_both_clocks_and_uses_raw_totals(self):
+        rows = [Window(1, True, (16,), (25, 16.667, 16), cpu_frames=(25, 16.6666)),
+                Window(2, False, (16,), (50,), cpu_frames=(50,))]
+        self.assertEqual(summary(rows)["elapsed60Hz"],
+                         [dict(frames=2, count=1, medianCpuMs=41.667, medianUnityMs=41.667,
+                               both=0, cpuOnly=0, unityOnly=1)])
+        self.assertNotIn("elapsed60Hz", summary(rows[1:]))
+        self.assertNotIn("elapsed60Hz", summary(measure(self.trace, self.frames, 3)))
+
     def test_delayed_cpu_timings_follow_tick_frame_even_when_tick_follows_update(self):
         # CPU frame 20 takes 25 ms. Its timing arrives on frame 22.
         # Unity first reports a long delta for frame 21, on frame 22.
@@ -225,6 +247,20 @@ class FrameWindowsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             by_speed(rows[:-1])
 
+    def test_between_step_pacing_keeps_opening_callback_gaps_separate_from_later_frames(self):
+        rows = sweep({3: (40,), 11: (16, 25, 30), 12: (40,), 96: (50,), 97: (40,)})
+        # At speed one only ticks 3, 6 and 8 qualify in the opening sample.
+        for tick, gap in [(1, 80), (3, 24), (4, 90), (6, 26), (8, 25), (11, 50)]:
+            old = rows[tick - 1]
+            rows[tick - 1] = Window(tick, old.due, (gap, 100), old.frames)
+        first, second, third = by_speed(rows)
+        self.assertEqual(first["betweenStepPacing"],
+                         dict(openingTicks=3, medianOpeningGapMs=25, laterTicks=34, laterOver25=1))
+        for row in (second, third):
+            self.assertEqual(row["betweenStepPacing"]["medianOpeningGapMs"], 16)
+            self.assertEqual(row["betweenStepPacing"]["laterOver25"], 0)
+            self.assertEqual(row["betweenStepPacing"]["laterTicks"], 34)
+
     def test_steady_pacing_counts_relative_spikes_at_each_speed_after_startup(self):
         # Scheduled frames outnumber the others. Only the between-step frames
         # set the reference. Exclude startup and both sides of speed changes.
@@ -286,9 +322,27 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual(result["all"], dict(count=171, medianChangeMs=-1, faster=114,
                          medianPeakChangeMs=0, previousOver25=3, currentOver25=2,
                          previousOnlyOver25=2, currentOnlyOver25=1,
-                         tickToLaterOver25=0, laterToTickOver25=0))
+                         tickToLaterOver25=0, laterToTickOver25=0,
+                         severity60Hz=dict(previous=0, current=0, previousOnly=0, currentOnly=0,
+                                           splitToSingle=0, singleToSplit=0)))
         self.assertEqual([row["count"] for row in result["bySpeed"]], [57] * 3)
         self.assertEqual([row["medianChangeMs"] for row in result["bySpeed"]], [-1, -1, 3])
+
+    def test_distinguishes_a_split_delay_from_a_higher_peak_at_the_same_tick(self):
+        # At ticks 2 and 4, two slower frames trade places with a single
+        # higher peak. Tick 5 exceeds the single-frame band. Tick 10
+        # still has two long intervals. Neither is a clean swap.
+        old = sweep({2: (25, 41.666), 4: (16, 41.667), 5: (33, 33), 7: (50,),
+                     9: (50,), 10: (33, 33), 1: (50,), 96: (50,)})
+        new = sweep({2: (16, 49.999), 4: (33, 16, 33), 5: (58.334,), 7: (33,),
+                     9: (50, 50), 10: (25, 50), 192: (50,)})
+        report = build_comparison(old, new, None)
+        expected = dict(previous=3, current=4, previousOnly=2, currentOnly=3,
+                        splitToSingle=1, singleToSplit=1)
+        self.assertEqual(report["scheduled"]["all"]["severity60Hz"], expected)
+        self.assertEqual(report["scheduled"]["bySpeed"][0]["severity60Hz"], expected)
+        self.assertEqual(report["between"]["all"]["severity60Hz"]["previous"], 1)
+        self.assertEqual(summary(new)["unity"]["severe60Hz"], 5)
 
     def test_same_tick_can_stay_slow_while_the_first_slow_frame_moves(self):
         old = sweep({2: (25, 33), 4: (16, 25), 5: (25,), 96: (16, 25)})

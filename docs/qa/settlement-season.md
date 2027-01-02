@@ -33,7 +33,9 @@ Keep the package, starting save, speed and capture settings matched except for t
   to check which surface loses ash and which water column receives contamination.
 - **Fertilizer.** Follow [sowing](../../scripts/qa/season/README.md#sowing-a-marked-field)
   and [a closed destination](../../scripts/qa/season/README.md#warehouse-closes-during-a-fertilizer-return).
-  Compare normal harvest against removing both the planting order and the last plant.
+  Compare [growth on clean ash](ash-native-elapsed-growth.md) before and after reload.
+  Normal harvest keeps the dose. Removing both the planting order and the last plant
+  should clear the dose and restore the ground appearance.
 - **Reconstruction.** Follow a [damaged warehouse district](../../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery)
   through stock removal, a paid rebuild and the first working shift. Check access and support
   before placing the order.

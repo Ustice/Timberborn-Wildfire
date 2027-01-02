@@ -27,6 +27,14 @@ sequence. Omit the final tick because it lacks a following boundary.
 The speed report also omits ticks 96 and 192, where speed changes partway
 through the window. That leaves 95 complete windows at each speed.
 
+`betweenStepPacing` helps spot differences between launches of the same
+build. It uses only ticks without a scheduled fire step. Within each speed,
+`medianOpeningGapMs` measures the median callback gap enclosing each such
+tick in positions 3–10. In positions 11–95, `laterOver25` counts complete
+windows with a Unity interval of at least 25 ms. Compare runs at the same
+speed and keep the scheduled results separate. A long opening gap alone
+doesn't identify the cause of a stall.
+
 Within `unity`, `over25` counts each window with at least one frame
 lasting 25 ms or more. The first long frame determines its group.
 
@@ -50,6 +58,21 @@ Neither clock identifies which operation caused it.
 within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
 the window can have other causes.
+
+## When almost every window reaches 25 ms
+
+At 60 Hz, a 33 ms interval and a 50 ms interval both count toward
+`over25`. Use `unity.severe60Hz` to count windows reaching the midpoint
+between them (2.5 refresh intervals, about 41.67 ms). A 49.9 ms interval
+counts even though it misses the literal 50 ms threshold.
+
+In a build comparison, `severity60Hz` pairs the same ticks within each
+speed. `previousOnly` and `currentOnly` count crossings of that midpoint.
+`splitToSingle` counts the subset where two intervals of 1.5 to under
+2.5 refreshes became one of 2.5 to under 3.5, with no other long intervals
+in either window. `singleToSplit` counts the reverse. The peak can rise
+even when total delay stays similar. These bands describe Unity timing
+against a fixed 60 Hz reference. Check collection gaps separately.
 
 ## Comparing the clocks before a tick
 
@@ -119,6 +142,17 @@ For each of the `count` complete windows, find the first interval of at least
 - `neither`, `cpuOnly` and `unityOnly` cover windows where at most one clock reached 25 ms.
 - `sameFrame`, `cpuFirst` and `unityFirst` compare the frame numbers when both did.
 - `medianFramesAfterCpu` measures the separation in frames for `cpuFirst` alone.
+
+To see whether a delay persists, check `elapsed60Hz`. It compares the
+first two and first six intervals starting at the tick frame. Each row
+includes only windows covering that many intervals on both clocks.
+Check `count` before comparing rows. Short windows can drop out at six.
+
+At 60 Hz, `both`, `cpuOnly` and `unityOnly` count totals at least half
+a refresh beyond the expected time (41.67 ms for two, 108.33 ms for six).
+The comparison uses unrounded totals. `medianCpuMs` and `medianUnityMs`
+show elapsed time on the same sample. A CPU delay can persist even when
+Unity reports steady deltas.
 
 A long Unity interval can occur many frames after the first long CPU frame.
 The comparison establishes order within a tick window. It cannot tie both

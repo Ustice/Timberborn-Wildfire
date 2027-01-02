@@ -66,11 +66,10 @@ public sealed partial class TimberbornBurnDamageService
         int orderedCount = Math.Min(facts.Count, rows.Count);
         int index = 0;
         var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
-        // A harvest can change fuel generations without moving a damage target.
-        // Delay rebuilding the static maps until the first changed registration.
+        // Share immutable registrations, never mutable damage or hit events.
+        // Writes below copy only the pages containing changed owners.
         var registrations = previous?._grid == grid ? previous._registrations : null;
-        Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>? targets =
-            registrations?.Count == facts.Count ? null : new(facts.Count);
+        var targets = registrations ?? new(facts.Count);
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(facts.Count);
         var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
         bool exactProfiles = true;
@@ -80,7 +79,12 @@ public sealed partial class TimberbornBurnDamageService
         for (int ownerIndex = 0; ownerIndex < owners.Length; ownerIndex++)
         {
             var owner = owners[ownerIndex];
-            if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
+            if (owner.Retention != OwnedBodyRetention.RetainedBody)
+            {
+                if (registrations?.ContainsKey(owner.TargetKey) == true)
+                    WritableTargets().Remove(owner.TargetKey, out _);
+                continue;
+            }
             var body = FindBody(owner.EntityId, index);
             var declarations = aligned ? roles[index].Declarations : inventories?.Get(body.EntityId);
             // The immutable snapshot checked both sequences at construction.
@@ -107,7 +111,6 @@ public sealed partial class TimberbornBurnDamageService
                 (matched || SamePlacement(verified.Body, body)))
             {
                 pristine = verified.Undamaged;
-                targets?.Add(key, prior);
             }
             else
             {
@@ -115,29 +118,38 @@ public sealed partial class TimberbornBurnDamageService
                 if (!templates.TryGetValue(profile.SpecId, out var template) || !template.Profile.Matches(profile))
                     templates[profile.SpecId] = template = restored.CompileDamageTemplate(profile);
                 pristine = template.CreateState(grid, body, owner);
-                if (targets is null)
-                {
-                    targets = new(facts.Count);
-                    foreach (var existing in states.Keys) targets.Add(existing, previous!._registrations[existing]);
-                }
-                targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality,
-                    new(profile, pristine, body, witness, declarations)));
+                WritableTargets()[key] = new(0, true, false, 0, template.Descriptor, mortality,
+                    new(profile, pristine, body, witness, declarations));
             }
 #if WILDFIRE_VERIFY_PROJECTION
-            restored.VerifyOwnedDamage(grid, body, owner, pristine, (targets ?? previous!._registrations)[key]);
+            restored.VerifyOwnedDamage(grid, body, owner, pristine, targets[key]);
 #endif
             exactProfiles &= MatchesVerifiedState(profile, pristine);
             states.Add(key, ApplyLedgerRow(pristine, index));
             index++;
         }
         if (index != facts.Count) throw MissingFact();
-        if (targets is null)
+
+        // Independent restores can omit prior identities without a retirement
+        // witness. Every live key was checked above, so only extras can remain.
+        if (registrations is not null && targets.Count != states.Count)
+        {
+            foreach (var pair in registrations)
+                if (!states.ContainsKey(pair.Key)) WritableTargets().Remove(pair.Key, out _);
+        }
+        if (ReferenceEquals(targets, registrations))
             restored.UseUnchangedRegistration(previous!, states);
         else
             restored.UseVerifiedRegistration(grid, targets, states);
         restored.RestoreRemainingDamage(rows, orderedCount);
         if (exactProfiles) restored._restoredOwners = history.Owners;
         return restored;
+
+        RegistryMap<TimberbornBurnDamageTargetKey, RegisteredTarget> WritableTargets()
+        {
+            if (ReferenceEquals(targets, registrations)) targets = new(targets);
+            return targets;
+        }
 
         TimberbornInitialMaterialBody FindBody(Guid id, int position)
         {

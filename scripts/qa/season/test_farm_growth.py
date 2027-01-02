@@ -7,8 +7,11 @@ from farm_growth import check_clock, compare
 from owned_grid import Grid, read_grid
 
 
-def plant(kind, x):
-    return {"Template": kind, "Components": {"BlockObject": {"Coordinates": {"X": x, "Y": 0, "Z": 0}}}}
+def plant(kind, x, progress=None):
+    components = {"BlockObject": {"Coordinates": {"X": x, "Y": 0, "Z": 0}}}
+    if progress is not None:
+        components["Growable"] = {"GrowthProgress": progress}
+    return {"Template": kind, "Components": components}
 
 
 class GrowthTest(TestCase):
@@ -34,6 +37,23 @@ class GrowthTest(TestCase):
         self.assertEqual(self.check(), ([], [("Birch", 0, 0, 0)], 1))
         self.assertEqual(compare(self.opening, self.reference, self.reference, self.baseline, self.baseline),
                          ([], [], 0))
+
+    def test_original_growth_must_match_even_when_the_material_stays_the_same(self):
+        self.reference[2]["old"] = plant("Pine", 2, .11)
+        self.world["new"] = plant("Birch", 0, .01)
+        self.world["old"] = plant("Pine", 2, .11)
+        self.check()
+
+        for progress in (.1, None):
+            self.world["old"] = plant("Pine", 2, progress)
+            with self.subTest(progress=progress), self.assertRaisesRegex(ValueError, "growth"):
+                self.check()
+
+    def test_short_saves_one_native_tick_apart_can_have_different_growth(self):
+        self.reference[2]["old"] = plant("Pine", 2, .1)
+        self.world["old"] = plant("Pine", 2, .11)
+        self.key = (b"header", 8000000, {})
+        self.check()
 
     def test_bush_and_crop_can_arrive_together_without_losing_wetness(self):
         self.world["new"] = plant("BlueberryBush", 0)

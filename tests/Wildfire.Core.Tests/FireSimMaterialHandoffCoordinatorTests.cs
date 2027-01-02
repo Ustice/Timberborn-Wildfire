@@ -31,6 +31,10 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
 
         ReplaceOwner(B);
         var middle = step.CaptureSnapshot(backend).MaterialAuthority;
+        var archived = Assert.Single(middle.Archives);
+        Assert.Equal(A, archived.Identity);
+        middle.Archives[0] = archived with { PackedCell = 123 };
+        Assert.Same(archived, Assert.Single(step.CaptureSnapshot(backend).MaterialAuthority.Archives));
         ReplaceOwner(new(2, 20));
         ReplaceOwner(new(1, 9));
         ReplaceOwner(new(1, 12));
@@ -38,6 +42,8 @@ public sealed partial class FireSimMaterialHandoffCoordinatorTests
         Assert.Equal([new(1, 9), A, new(1, 12), new(2, 20), B], final.KnownSlots);
         Assert.Equal([A, B], middle.KnownSlots);
         Assert.Equal([new(1, 9), A, new(2, 20), B], final.Archives.Select(a => a.Identity));
+        Assert.Same(archived, final.Archives[1]);
+        Assert.Equal(123u, Assert.Single(middle.Archives).PackedCell);
         Assert.Equal(new(1, 12), backend.Active);
     }
 

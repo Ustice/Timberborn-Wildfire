@@ -13,7 +13,7 @@ internal sealed class ResponseSplash : IDisposable
     private const int Segments = 14;
     private const int Sides = 8;
     private const int JetVertices = (Segments + 1) * Sides;
-    private const int DropVertices = 3 * Sides;
+    private static readonly int DropVertices = SplashDroplet.Vertices.Length;
     private readonly Vector3[] _vertices = new Vector3[Jets * JetVertices + Drops * DropVertices];
     private static readonly Vector2[] Circle = Enumerable.Range(0, Sides).Select(i =>
     {
@@ -26,10 +26,9 @@ internal sealed class ResponseSplash : IDisposable
     {
         var indices = new List<int>();
         int start = 0;
-        for (int item = 0; item < Jets + Drops; item++)
+        for (int jet = 0; jet < Jets; jet++)
         {
-            int count = item < Jets ? Segments : 2;
-            for (int row = 0; row < count; row++)
+            for (int row = 0; row < Segments; row++)
             {
                 for (int i = 0; i < Sides; i++)
                 {
@@ -41,6 +40,11 @@ internal sealed class ResponseSplash : IDisposable
                 start += Sides;
             }
             start += Sides;
+        }
+        for (int drop = 0; drop < Drops; drop++)
+        {
+            foreach (int vertex in SplashDroplet.Triangles) indices.Add(start + vertex);
+            start += DropVertices;
         }
         return indices.ToArray();
     }
@@ -113,15 +117,26 @@ internal sealed class ResponseSplash : IDisposable
         float first = crest ? index * .032f : .04f + .78f * Mathf.Repeat(index * .618f, 1);
         float length = index == 0 ? 1 : crest ? .53f : .07f + .09f * Mathf.Abs(lateral);
         float radius = Pulse.Radius * (index == 0 ? 1 : crest ? .71f : .32f);
+
+        // Sample just the airborne water. Otherwise the first frame can
+        // squeeze every ring but one against the bucket.
+        var (front, back) = BucketPour.Airborne(elapsed, first, length);
+        int start = index * JetVertices;
+        if (front == back)
+        {
+            Array.Fill(_vertices, front == 0 ? Vector3.zero : end, start, JetVertices);
+            return;
+        }
         for (int i = 0; i <= Segments; i++)
         {
-            float lag = i / (float)Segments;
+            float lag = Mathf.Lerp(front, back, i / (float)Segments);
             float t = Mathf.Clamp01(Pulse.Progress(elapsed, first + length * lag, false));
             var point = end * t + arch * WaterPulse.Arc(t);
-            var back = -(end + arch * (4 - 8 * t)).normalized;
-            float taper = Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(14 * WaterPulse.Arc(t));
+            var axis = -(end + arch * (4 - 8 * t)).normalized;
+            float taper = i == 0 || i == Segments ? 0
+                : Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(14 * WaterPulse.Arc(t));
             float lip = crest ? (1.6f - 1.35f * lag) : 1;
-            Ring(index * JetVertices + i * Sides, point, back, radius * taper * lip);
+            Ring(start + i * Sides, point, axis, radius * taper * lip);
         }
     }
 
@@ -133,9 +148,9 @@ internal sealed class ResponseSplash : IDisposable
         var outward = new Vector3(Mathf.Cos(index * 2.4f), 0, Mathf.Sin(index * 2.4f));
         var point = _end + outward * ((.38f + .28f * lag) * t) + Vector3.up * ((.13f + .24f * Mathf.Repeat(index * .37f, 1)) * WaterPulse.Arc(t));
         float radius = .064f * (1 - t * t) * Mathf.Clamp01(12 * t);
-        Ring(start, point - Vector3.up * radius, Vector3.up, 0);
-        Ring(start + Sides, point, Vector3.up, radius);
-        Ring(start + 2 * Sides, point + Vector3.up * radius, Vector3.up, 0);
+        var shape = SplashDroplet.Vertices;
+        for (int i = 0; i < shape.Length; i++)
+            _vertices[start + i] = point + shape[i] * radius;
     }
 
     private void Ring(int start, Vector3 point, Vector3 axis, float radius)

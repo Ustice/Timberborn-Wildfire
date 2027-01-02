@@ -91,12 +91,20 @@ def saved_drive(path):
     return drive.credit, drive.crew
 
 
-def shaft_save(path, update):
-    state, entities = read_save(path)
+def fan_clock(state, update):
     runtime = state["WildfireRuntime"]
     _, tick, seed = owned_field(runtime["Snapshot"].splitlines(), 128)
     require(state["DayNightCycle"]["DayNumber"] == 216 and seed == 2651073017, "Wrong shared wheel settlement")
-    return Clock(tick, runtime["FirePhaseTicks"], update), entities
+    return Clock(tick, runtime["FirePhaseTicks"], update)
+
+
+def check_plume_clock(opening, closing, events, ticks):
+    # Both saves are on day 216. A fan may take several steps to reach
+    # full power, so only the tail of the dispatch trace has plume samples.
+    start, end = (fan_clock(s, round(768 * s["DayNightCycle"]["DayProgress"])) for s in (opening, closing))
+    check_elapsed(start, end, events)
+    require(events and end.time - start.time == events[-1][0], "Fan save missed the final dispatch")
+    require(ticks and ticks == [tick for _, tick in events[-len(ticks):]], "Fan plume missed the final dispatch")
 
 
 def shaft_receipts(log, initial, final, resume):
@@ -122,14 +130,14 @@ def audit_shortage(trial, source, log, *, resume):
     # Both checkpoints are taken on a fire completion. The player clock
     # starts at zero on load, even when native DayProgress rounds down.
     events = player_steps(trial)
-    opened, start = shaft_save(source, 0)
-    saved, end = shaft_save(trial / ("after.timber" if resume else "partial.timber"), events[-1][0])
+    opening, start = read_save(source)
+    closing, end = read_save(trial / ("after.timber" if resume else "partial.timber"))
     drive = shared_drive(end, paused=not resume)
     initial = 0
     if resume:
         checkpoint = shared_drive(start, paused=True)
         require(drive.equipment == checkpoint.equipment, "Shared shaft equipment changed on reload")
         initial = checkpoint.credit
-    check_elapsed(opened, saved, events)
+    check_elapsed(fan_clock(opening, 0), fan_clock(closing, events[-1][0]), events)
     shaft_receipts(log, initial, drive.credit, resume)
     return dict(before=initial, after=drive.credit)

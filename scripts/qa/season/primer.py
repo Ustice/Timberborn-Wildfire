@@ -77,23 +77,6 @@ def approach_save(parent):
     return early if early.exists() else parent / "fire-607.timber"
 
 
-def station_draws(log, spent):
-    rows = re.findall(r"^WARDEN tick=(\d+) staff=1 stock=(\d+) fetching=(\w+) phase=(\w+) "
-                      r"loaded=(\w+) reason=(\w+) ", log, re.M)
-    applied = [(int(t), int(stock)) for t, stock, fetching, phase, loaded, reason in rows
-               if (fetching, phase, loaded, reason) == ("False", "Returning", "False", "Applied")]
-    require(len(spent) in (4, 5, 6) and applied == list(zip(spent, (4, 3, 2, 1, 0, 4))),
-            "Unmatched station draw")
-    if len(spent) == 6:
-        # Prove the extra tank came from a real delivery while the fire was live.
-        refill = [state for t, *state in rows if spent[4] < int(t) < spent[5]]
-        require(refill[:3] == [
-            ["0", "True", "Idle", "False", "NoWater"],
-            ["5", "False", "Fetching", "False", "None"],
-            ["4", "False", "Approaching", "True", "None"],
-        ], "Missing mid-fire refill")
-
-
 def recorded_plan(parent, primed, log, *, matched):
     start = parent / "fire-597.timber"
     require(reserve(start, 5) == 5 and charges(start) == (int(primed), []), "Unexpected initial water or foam")
@@ -125,7 +108,6 @@ def recorded_plan(parent, primed, log, *, matched):
         require(START < ticks[0] and ticks[-1] <= START + HORIZON, "Spray outside measured window")
     else:
         require(ticks == expected, "Changed Warden schedule")
-    station_draws(log, ticks[1:] if primed else ticks)
     if early:
         complete(parent)
     return saved, [(t - START, cell) for t, cell in zip(ticks, sites)]

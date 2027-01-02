@@ -8,7 +8,7 @@ namespace Wildfire.Research;
 // tick phase as Wildfire. No allocations or logging during the delay.
 internal sealed class TickBudget
 {
-    private readonly bool _spread = File.ReadAllText(Path.Combine(GroveDrill.Directory, "tick-budget")) == "spread";
+    private readonly string _mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "tick-budget"));
     private readonly (int Tick, int Target, long Start, long End)[] _samples = new (int, int, long, long)[288 * 7];
     private int _tick, _remaining, _count;
     private bool _started;
@@ -26,8 +26,12 @@ internal sealed class TickBudget
         int offset = index % 16;
         int slot = offset < 8 ? offset : 15 - offset;
         _remaining = 2 * ((3 * slot + index / 16) % 8);
+        // The mirrored slots have the same cost. Give one to each mode,
+        // reversing their order for that cost in the next block.
+        bool splitFirst = ((index / 16 + _remaining / 4) & 1) != 0;
+        bool spread = _mode == "spread" || (_mode == "budget-pairs" && (offset < 8) == splitFirst);
         // Keep speed changes and the end of the trace identical.
-        Spend(_spread && tick % 96 != 0 ? Math.Min(2, _remaining) : _remaining);
+        Spend(spread && tick % 96 != 0 ? Math.Min(2, _remaining) : _remaining);
     }
 
     internal void Continue()

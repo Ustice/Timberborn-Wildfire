@@ -15,22 +15,24 @@ internal static class TimberbornAshGrowthRate
             throw new InvalidOperationException("Ash growth interval exceeds the native duration range.");
     }
 
-    internal static float ReadDuration(Growable growable)
+    // Read once per phase. A previous plant's completion callback can change
+    // the next plant's lifecycle between preparation and application.
+    internal static (float Duration, LivingNaturalResource Living, DyingNaturalResource Dying)
+        ReadPlant(Growable growable, float elapsedDays, float multiplier)
     {
-        if (growable.GetComponent<LivingNaturalResource>() is null || growable.GetComponent<DyingNaturalResource>() is null)
+        var living = growable.GetComponent<LivingNaturalResource>();
+        var dying = growable.GetComponent<DyingNaturalResource>();
+        if (living is null || dying is null)
             throw new InvalidOperationException("Ash growth candidate lacks native lifecycle components.");
         float duration = growable.GrowthTimeInDays;
-        Validate(0, 1, duration);
-        return duration;
+        Validate(elapsedDays, multiplier, duration);
+        return (duration, living, dying);
     }
 
     // The caller owns exact entity/mapping validation and the existing native mutation transaction.
     internal static bool Advance(Growable growable, float elapsedDays, float multiplier)
     {
-        float duration = ReadDuration(growable);
-        Validate(elapsedDays, multiplier, duration);
-        var living = growable.GetComponent<LivingNaturalResource>();
-        var dying = growable.GetComponent<DyingNaturalResource>();
+        var (duration, living, dying) = ReadPlant(growable, elapsedDays, multiplier);
         if (elapsedDays == 0 || multiplier <= 1 || growable.IsGrown || !growable.GrowthInProgress || living.IsDead || dying.IsDying)
             return false;
         float fraction = Math.Clamp(multiplier - 1f, 0f, .10f) * (elapsedDays / duration);

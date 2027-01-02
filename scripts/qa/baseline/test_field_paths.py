@@ -52,6 +52,27 @@ class FieldPathTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "field path"):
                 rebuild_counts(self.rows, bad)
 
+    def test_material_frames_split_only_on_observed_transfer_evidence(self):
+        direct = "wildfire_initial_upload"
+        read = "wildfire_timberborn_gpu_readback_completed"
+        material = "wildfire_field_material"
+        log = "\n".join([sample(91, [direct, material], 10, 100),
+                         sample(92, [APPLY, read, material], 20, 100),
+                         sample(93, [material], 30, 100),
+                         sample(94, [read, SIMULATE], 40, 100)])
+        paths = rebuild_counts(self.rows, log)["fieldPaths"]
+        self.assertEqual({p["transfer"]: (p["n"], p["frameMs"]) for p in paths if p["path"] == "material"},
+                         {"initialUpload": (1, 50), "deltaReadback": (1, 120), "unknown": (1, 40)})
+        self.assertNotIn("transfer", next(p for p in paths if p["path"] == "simulation"))
+
+        # Even a frame excluded from timing must have consistent evidence.
+        rows = [Interval(170, 0, 4, 0, fire=FireClock(90)), *self.rows[2:]]
+        for bad in [log + f"\n{read} tick=91", log + f"\n{direct} tick=91",
+                    log.replace(material + " tick=91", "wildfire_field_rest tick=91"),
+                    log.replace(material + " tick=92", "wildfire_field_rest tick=92")]:
+            with self.assertRaisesRegex(ValueError, "transfer"):
+                rebuild_counts(rows, bad)
+
     def test_replacement_has_one_frame_and_requires_rebuild_timing(self):
         log = "\n".join([sample(t, ["wildfire_field_rest"], 10, 100) for t in range(91, 94)] +
                         [sample(94, [KERNEL + " kernel=SimulateFullGrid"], 30, 100, "+Tree,-Tree")])

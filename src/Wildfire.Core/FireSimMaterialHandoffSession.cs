@@ -102,11 +102,18 @@ internal sealed class FireSimMaterialHandoffSession
     private static int CompareSlots(FireSimMaterialIdentity a, FireSimMaterialIdentity b) =>
         a.TargetId == b.TargetId ? a.SlotId.CompareTo(b.SlotId) : a.TargetId.CompareTo(b.TargetId);
 
-    internal FireSimMaterialAuthoritySnapshot BorrowAuthority() => _orderedAuthority ??= new(_lastAttemptToken,
-        OrderedKnown(),
-        _archives.Values.OrderBy(static entry => entry.Identity.TargetId).ThenBy(static entry => entry.Identity.SlotId)
-            .Select(static entry => new FireSimMaterialArchiveSnapshot(entry.Identity, entry.CaptureToken,
-                entry.SourceCellIndex, entry.PackedCell, entry.Companion)).ToArray());
+    private FireSimMaterialArchiveSnapshot[] OrderedArchives()
+    {
+        if (_archives.Count == 0) return Array.Empty<FireSimMaterialArchiveSnapshot>();
+        var rows = new FireSimMaterialArchiveSnapshot[_archives.Count];
+        int next = 0;
+        foreach (var archive in _archives.Values) rows[next++] = archive.Snapshot;
+        Array.Sort(rows, static (a, b) => CompareSlots(a.Identity, b.Identity));
+        return rows;
+    }
+
+    internal FireSimMaterialAuthoritySnapshot BorrowAuthority() =>
+        _orderedAuthority ??= new(_lastAttemptToken, OrderedKnown(), OrderedArchives());
 
     internal bool MatchesActive(uint[] targets, uint[] slots)
     {

@@ -1,13 +1,12 @@
-import base64
 import json
-import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
 from fan import audit
-from fan_drive import shared_drive, street_drive
+from fan_drive import check_plume_clock, shared_drive, street_drive
+from fan_fixture import dispatches, state
 from rebuild import world
 
 
@@ -38,15 +37,22 @@ def save(path, credit, paused, *, wheel="wheel", fan="fan", machine="load", work
         archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": state(update, tick, phase)}))
 
 
-def state(update, tick, phase):
-    header = struct.pack("<7I", 4, 1, 128, 128, 33, tick, 2651073017)
-    snapshot = "WF\t2\nOWNED\t" + base64.b64encode(header).decode()
-    return dict(DayNightCycle=dict(DayNumber=216, DayProgress=update / 768),
-                WildfireRuntime=dict(Snapshot=snapshot, FirePhaseTicks=phase))
+class PlumeClockTest(TestCase):
+    def test_uses_opening_phase_and_checks_warmup_before_the_first_plume_sample(self):
+        start, end = state(12, 565, 2_000_000), state(17, 568, 2_000_000)
+        events = [(2, 566), (3, 567), (5, 568)]
+        check_plume_clock(start, end, events, [567, 568])
+        with self.assertRaisesRegex(ValueError, "Mistimed"):
+            check_plume_clock(start, end, [(1, 566), *events[1:]], [567, 568])
+        with self.assertRaisesRegex(ValueError, "plume"):
+            check_plume_clock(start, end, events, [566, 567])
 
-
-def dispatches(first, count):
-    return "".join(f"{(i * 5 + 2) // 3}\t{first + i}\n" for i in range(1, count + 1))
+    def test_final_save_must_match_elapsed_time_and_last_sample(self):
+        start = state(12, 565, 2_000_000)
+        events = [(2, 566), (3, 567)]
+        for end in (state(15, 567, 1), state(16, 567, 0), state(16, 567, 6_000_000)):
+            with self.subTest(end=end), self.assertRaises(ValueError):
+                check_plume_clock(start, end, events, [566, 567])
 
 
 class FanDriveTest(TestCase):

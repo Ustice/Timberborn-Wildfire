@@ -1,4 +1,5 @@
 """Follow three deposits through a save between native upper-pool washouts."""
+import math
 from pathlib import Path
 import re
 import sys
@@ -17,16 +18,31 @@ DEPOSITS = ((CELLS[0], 2, 5), (CELLS[1], 1, 0), (CELLS[2], 3, 7))
 REMOVED = (2, 3, 6)
 
 
+class Column(NamedTuple):
+    depth: float
+    concentration: float
+    overflow: float
+
+    @property
+    def pollution(self):
+        return (self.depth + self.overflow) * self.concentration
+
+
 def water(state, count):
     columns = state["WaterMapNew"]["WaterColumns"]["Array"].split()
 
     def read(i, floor):
         depth, concentration, overflow, base, _ = columns[i].split(":")
-        require(int(base) == floor and float(depth) > .35, "Pool missing or too shallow")
-        return (float(depth) + float(overflow)) * float(concentration)
+        column = Column(float(depth), float(concentration), float(overflow))
+        require(all(math.isfinite(v) and v >= 0 for v in column) and column.concentration <= 1,
+                "Invalid native column")
+        require(int(base) == floor and column.depth > .35, "Pool missing or too shallow")
+        return column
 
-    lower = sum(read(i, 2) for i in POOLS)
-    upper = [read(i + AREA, 14) for i in POOLS]
+    river = tuple(read(i, 2) for i in POOLS)
+    pools = tuple(read(i + AREA, 14) for i in POOLS)
+    lower = sum(c.pollution for c in river)
+    upper = [c.pollution for c in pools]
     require(lower < .0001, "Runoff entered the underground river")
     # Allow for flow and water use between checkpoints. The receipt
     # check compares the exact delivered volumes before redistribution.
@@ -34,7 +50,18 @@ def water(state, count):
     if count:
         require(min(upper[:2]) > 0, "No flow between connected cells")
     require(abs(upper[2] - (.06 if count == 6 else 0)) < .001, "Wrong pollution in the separate pool")
-    return upper
+    return river + pools
+
+
+def compare_water(before, after):
+    # Native flow can round differently after restarting. Compare each layer
+    # separately, since a change of depth can mask a change in concentration.
+    for i, (left, right) in enumerate(zip(before, after, strict=True)):
+        tile = POOLS[i % len(POOLS)]
+        floor = 2 if i < len(POOLS) else 14
+        require(all(abs(a - b) < 1e-5 for a, b in zip(left, right)) and
+                abs(left.pollution - right.pollution) < 1e-5,
+                f"Changed water after reload at tile {tile}, floor {floor}: {left} vs {right}")
 
 
 def check_ash(snapshot, air, count):
@@ -53,7 +80,7 @@ def check_ash(snapshot, air, count):
 class Stage(NamedTuple):
     clock: Clock
     cursor: dict | None
-    levels: list[float]
+    columns: tuple[Column, ...]
     ash: list[tuple[int, ...]]
 
 
@@ -67,9 +94,9 @@ def inspect(path, count):
     else:
         require(cursor["LastCell"] == CELLS[REMOVED.index(count)], "Wrong washout cursor")
     ash = check_ash(state["WildfireRuntime"]["Snapshot"], reading.air, count)
-    levels = water(state, count)
-    print(path.name, reading.tick, cursor, levels)
-    return Stage(Clock(reading.tick, reading.phase, reading.time), cursor, levels, ash)
+    columns = water(state, count)
+    print(path.name, reading.tick, cursor, [c.pollution for c in columns[len(POOLS):]])
+    return Stage(Clock(reading.tick, reading.phase, reading.time), cursor, columns, ash)
 
 
 def audit(folder, source, *, recorded=True):
@@ -126,6 +153,6 @@ if __name__ == "__main__":
         for before, after in zip(stages, resumed):
             require(before.clock == after.clock and before.cursor == after.cursor, "Changed washout timing or order")
             require(before.ash == after.ash, "Changed ash history after reload")
-            require(all(abs(a - b) < 1e-5 for a, b in zip(before.levels, after.levels)), "Changed pollution after reload")
+            compare_water(before.columns, after.columns)
     else:
         audit(*map(Path, sys.argv[1:]))

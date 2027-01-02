@@ -5,7 +5,8 @@ from unittest import TestCase
 from zipfile import ZipFile
 
 from fan import compare, compare_direction, compare_warehouse, passages, plume, warehouse_fire, records, score, windows
-from fan_circuit import check_strokes, check_wire, circuit
+from fan_circuit import check_sensor_coverage, check_strokes, check_wire, circuit
+from fan_fixture import dispatches, state
 
 
 class DirectionTest(TestCase):
@@ -175,6 +176,39 @@ class FanTest(TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 circuit(auto[:4] + [{**auto[4], key: value}] + auto[5:], True, 0)
 
+    def test_smoke_switch_still_reports_contamination_through_both_plumes(self):
+        for automatic in (False, True):
+            rows = []
+            for i in range(31):
+                smoke = {4: 4, 20: 4, 21: 2}.get(i, 0)
+                signal = int(smoke >= 3)
+                load = 50 if signal or not automatic else 0
+                rows.append(dict(circuit=i, smoke=smoke, taint=5 if smoke else 0, signal=signal,
+                                 input=load, supply=315, demand=500 + load, credit=0))
+            circuit(rows, automatic, 0)
+            for i, grade in ((4, 3), (21, 0), (22, 5), (20, None)):
+                changed = rows[i].copy()
+                if grade is None:
+                    del changed["taint"]
+                else:
+                    changed["taint"] = grade
+                reason = f"contamination.*sample {i}"
+                with self.subTest(automatic=automatic, i=i), self.assertRaisesRegex(ValueError, reason):
+                    circuit(rows[:i] + [changed] + rows[i+1:], automatic, 0)
+
+    def test_sensor_peak_covers_the_previous_fan_strip(self):
+        # Sample 3 in the wide trial has eight bands across the two
+        # inlet cells. Both 3 and 4 would turn the motor on at sample 4.
+        clear = dict(near=0, downstream=0, reach=5)
+        rows = [dict(smoke=3), dict(smoke=4)]
+        for strip in (dict(clear, near=8), dict(clear, downstream=10),
+                      dict(clear, reach=4, downstream=7), dict(clear, reach=6, downstream=17)):
+            check_sensor_coverage([strip, clear], rows)
+            with self.subTest(strip=strip), self.assertRaisesRegex(ValueError, "sample 1"):
+                check_sensor_coverage([strip, clear], rows[::-1])
+        # A sixth cell can carry seven bands outside the sensor box.
+        check_sensor_coverage([dict(clear, reach=6, downstream=7), clear], [dict(smoke=0)] * 2)
+
     def test_saved_sensor_keeps_both_readings_and_switches_on_the_selected_metric(self):
         def block(x, y):
             return dict(Coordinates=dict(X=x, Y=y, Z=16))
@@ -241,7 +275,7 @@ class FanTest(TestCase):
     def test_compare_checks_reload_and_same_package_and_colony(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            def save(path, stopped=False, wheel_paused=False, operator="worker"):
+            def save(path, stopped=False, wheel_paused=False, operator="worker", *, opening=False):
                 entities = [
                     {"Template": "LargePowerWheel.IronTeeth", "Id": "wheel",
                      "Components": {"PausableBuilding": {"Paused": wheel_paused}}},
@@ -254,16 +288,18 @@ class FanTest(TestCase):
                 for x, y in [(69, 58), (70, 58), (71, 58), (72, 58), (70, 59), (70, 60)]:
                     pos = {"X": x, "Y": y, "Z": 16}
                     entities.append({"Template": "Path", "Id": f"{x},{y}", "Components": {"BlockObject": {"Coordinates": pos}}})
+                # 34 fire completions in 57 native updates leave a fifth of a step.
+                clock = state(0, 6, 0) if opening else state(57, 40, 2_000_000)
                 with ZipFile(path, "w") as archive:
-                    archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": {"WildfireRuntime": {}}}))
-            save(root / "wheel.timber")
+                    archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": clock}))
+            save(root / "wheel.timber", opening=True)
             data = (root / "wheel.timber").read_bytes()
             run, stop = root / "run", root / "stop"
             for trial in run, stop:
                 (trial / "copy").mkdir(parents=True)
                 (trial / "copy" / (trial.name + ".timber")).write_bytes(data)
                 save(trial / "after.timber", stopped=trial == stop)
-                (trial / "player-dispatch.tsv").write_text("".join(f"{3*i}\t{i}\n" for i in range(7, 41)))
+                (trial / "player-dispatch.tsv").write_text(dispatches(6, 34))
                 (trial / "wind.tsv").write_text("".join(f"{i}\t1\t0\t0.6\n" for i in range(7, 41)))
                 (trial / "fan").write_text(trial.name)
                 (trial / "steam-build.json").write_text('{"build":"same"}')
@@ -271,6 +307,13 @@ class FanTest(TestCase):
                 (trial / "game.log").write_text("FAN start credit=125 rotor=(1,2,3)\n" +
                                                 self.log(1000 if trial == run else 0))
             self.assertEqual(set(compare(run, stop)), {"run", "stop"})
+            # Both runs still agree with each other if the same warmup step is early.
+            for trial in run, stop:
+                (trial / "player-dispatch.tsv").write_text(dispatches(6, 34).replace("2\t7\n", "1\t7\n", 1))
+            with self.assertRaisesRegex(ValueError, "Mistimed"):
+                compare(run, stop)
+            for trial in run, stop:
+                (trial / "player-dispatch.tsv").write_text(dispatches(6, 34))
             after = stop / "after.timber"
             save(after, stopped=True, wheel_paused=True)
             with self.assertRaisesRegex(ValueError, "wheel state"):

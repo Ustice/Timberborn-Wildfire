@@ -4,6 +4,32 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class FieldReadingsTests
 {
+    [Theory]
+    [InlineData(4 * ushort.MaxValue)]
+    [InlineData(4 * ushort.MaxValue + 1)]
+    [InlineData(8 * ushort.MaxValue + 1)]
+    public void AFullFloodCanReachEverySiteAfterAnEmptyReading(int count)
+    {
+        var dry = new FieldReadings(count).NextLayout.Allocate();
+        var flood = dry.NextLayout.Allocate();
+        for (int i = count - 1; i >= 0; i--) flood[i] = i + 1;
+
+        Assert.Equal(count, dry.NextNonzero(0));
+        for (int i = 0; i < count; i++)
+            if (flood[i] != i + 1) Assert.Fail($"Incorrect reading at {i} of {count}");
+        Assert.Equal(count - 1, flood.NextNonzero(count - 1));
+        Assert.Equal(count, flood.NextNonzero(count));
+    }
+
+    [Fact]
+    public void ScatteredWetSitesReserveFourSlotsEachOnAnOrdinaryMap()
+    {
+        const int count = 256 * 256;
+        var bank = new FieldReadings(count).NextLayout.Allocate();
+        for (int i = 0; i < count; i += 16) bank[i] = 1;
+        Assert.Equal(count / 4, bank.ReservedSlots);
+    }
+
     [Fact]
     public void SiblingCapturesCanExtendTheSameLayoutWithoutLeakingReadings()
     {
@@ -16,7 +42,7 @@ public sealed class FieldReadingsTests
         parent[99] = 4;
         Assert.Equal(8, parent.NextNonzero(0));
         Assert.Equal(1023, right.NextNonzero(0));
-        Assert.Equal(16, right.ReservedSlots);
+        Assert.Equal(12, right.ReservedSlots);
         Assert.Equal(0, left.NextNonzero(0));
         Assert.Equal(1, parent[9]);
         Assert.Equal(0, left[9]);
@@ -82,9 +108,9 @@ public sealed class FieldReadingsTests
         for (int pass = 4; pass < 16; pass++) field = Shore(field, pass);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        // Twelve sets of 128 scattered eight-float blocks fit comfortably
+        // Twelve sets of 128 scattered four-float blocks fit comfortably
         // inside four full slot directories, even with layout slack.
-        Assert.True(bytes < 4 * (length / 8) * sizeof(int), $"Allocated {bytes} bytes");
+        Assert.True(bytes < 4 * (length / 4) * sizeof(ushort), $"Allocated {bytes} bytes");
         Assert.Equal(15f, field[0]);
         Assert.Equal(0f, field[1]);
         Assert.Equal(15f, field[length - 512]);
@@ -106,7 +132,7 @@ public sealed class FieldReadingsTests
             field = field.NextLayout.Allocate();
             field[i] = 1;
         }
-        Assert.True(field.ReservedSlots < 64 * 8);
+        Assert.True(field.ReservedSlots < 64 * 4);
         Assert.Equal(4064, field.NextNonzero(0));
         Assert.Equal(0, field[0]);
         Assert.Equal(1, field[4064]);
@@ -121,7 +147,7 @@ public sealed class FieldReadingsTests
         shallow[4064] = 3;
         var packed = shallow.NextLayout.Allocate();
         packed[4064] = 4;
-        Assert.Equal(8, packed.ReservedSlots);
+        Assert.Equal(4, packed.ReservedSlots);
         Assert.Equal(4064, packed.NextNonzero(0));
         Assert.Equal(0, packed[0]);
         Assert.Equal(1, wet[0]);

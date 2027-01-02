@@ -7,7 +7,7 @@ from pathlib import Path
 from check import Reading, check_archive, require
 from district import world
 from ironfire import audit_day, read_restart
-from warden_sprays import committed_ticks, receipts, trip_ticks, verify_impacts
+from warden_sprays import committed_ticks, receipts, station_draws, trip_ticks, verify_impacts
 
 
 def charges(path):
@@ -92,6 +92,7 @@ def check_trip(log, actor, first, remaining, *, primed, ticks=None):
         require(any(phase == "AwaitingApplication" for phase, _ in states) and
                 all(full == "True" and phase in ("Retargeting", "Approaching", "Applying", "AwaitingApplication")
                     for phase, full in states), "No second shot from the same tank")
+    station_draws(log, ticks[1:] if primed else ticks)
     return [int(s[2]) for s in sprays]
 
 

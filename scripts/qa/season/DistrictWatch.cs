@@ -62,6 +62,12 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
         };
     }
 
+    internal void RecordWaterCheckpoint(string filename)
+    {
+        if (waterLedger != null && watch && File.ReadAllText(Path.Combine(GroveDrill.Directory, "bell-watch")) == "checkpoints")
+            waterLedger.Checkpoint(filename);
+    }
+
     internal void SaveWaterLedger(string path)
     {
         waterLedger?.Save(path);

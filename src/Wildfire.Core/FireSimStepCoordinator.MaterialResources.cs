@@ -27,16 +27,16 @@ public sealed partial class FireSimStepCoordinator
             return null;
         }
 
-        // Session admission already checked the identities, history and
-        // capacity. Require a bare baseline on every plane as well. There
-        // can be no outgoing slot or ash to move. Only wetness may persist.
+        // PlanColdEdit already proved any landed ash stays supported. The
+        // upload leaves transport untouched. Require unowned air or open
+        // soil so the only packed value to carry forward is water.
         private bool IsFirstUpload(FireSimSnapshot field)
         {
             foreach (var request in Batch.Requests)
             {
                 int i = request.CellIndex;
                 if (request.Mode != FireSimMaterialHandoffMode.Fresh || request.Expected.IsOwned ||
-                    PackedCell.SetWater(field.Cells[i], 0) != 0 || field.TransportFields[i] != 0 ||
+                    PackedCell.SetWater(field.Cells[i], 0) != 0 ||
                     field.TargetIds[i] != 0 || field.SlotIds[i] != 0) return false;
                 uint prior = field.CompanionFields[i];
                 if (prior != FireSimBaselineDefinition.Empty.CompanionMaterial &&

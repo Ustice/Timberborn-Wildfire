@@ -15,7 +15,7 @@ if (auditTicks !== undefined && (!/^[1-9]\d*$/.test(auditTicks) || Number(auditT
   throw new Error("Expected 1 to 240 native ticks for local-verify");
 const trace = mode === "wildfire" && (trial === "local-trace" || verify);
 const auditFields = trial === "local-trace" && Bun.env.WildfireAuditFieldDeltas?.toLowerCase() === "true";
-const budget = mode === "control" && (trial === "budget" || trial === "spread");
+const budget = mode === "control" && (trial === "budget" || trial === "spread" || trial === "budget-pairs");
 const phases = trial === "phases" || trial === "presentation";
 const sweep = trial === "speeds" || phases || budget;
 const local = trial === "local" || trace || sweep;
@@ -24,7 +24,7 @@ const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control phases, wildfire phases, control presentation, wildfire presentation, control, control local, wildfire local, wildfire local-trace, wildfire local-verify [ticks], wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control spread, control budget, control budget-pairs, control speeds, wildfire speeds, control phases, wildfire phases, control presentation, wildfire presentation, control, control local, wildfire local, wildfire local-trace, wildfire local-verify [ticks], wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -41,7 +41,7 @@ copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
-if (budget) writeFileSync(join(path, "tick-budget"), trial === "spread" ? "spread" : "1");
+if (budget) writeFileSync(join(path, "tick-budget"), trial === "budget" ? "1" : trial);
 if (sweep) writeFileSync(join(path, "speed-sweep"), "96");
 if (trial === "presentation") writeFileSync(join(path, "presentation"), "1");
 if (phases) writeFileSync(join(path, "tick-phases"), "1");

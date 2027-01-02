@@ -419,6 +419,10 @@ public sealed class TimberbornInitialWorldCapture
             if (!reserved.Add(source.EntityId)) throw Duplicate();
             foreach (var slot in source.Footprint) CheckCell(slot.CellIndex);
         }
+        // A settlement can have thousands of bodies and just a handful of
+        // water sources and exclusions. Search the verified order for those
+        // few IDs. For crowded sets, keep the linear hash check.
+        bool searchBodies = reserved.Count <= bodies.Count / 16;
         var roles = declarations is null ? default : declarations.Rows;
         for (int i = 0; i < bodies.Count; i++)
         {
@@ -428,8 +432,13 @@ public sealed class TimberbornInitialWorldCapture
             if (declarations is null && i > 0 && bodies[i - 1].EntityId == body.EntityId) throw Duplicate();
             if (declarations is not null && roles[i].EntityId != body.EntityId)
                 throw new ArgumentException("Native declarations and bodies must have the same owners in the same order.");
-            if (reserved.Contains(body.EntityId)) throw Duplicate();
+            if (!searchBodies && reserved.Contains(body.EntityId)) throw Duplicate();
             CheckCell(body.CapturedSlots.HighestCellIndex);
+        }
+        if (searchBodies)
+        {
+            foreach (var id in reserved)
+                if (NativeFieldOrder.IndexOf(bodies, id, static body => body.EntityId) >= 0) throw Duplicate();
         }
         static ArgumentException Duplicate() => new("Native snapshot contains duplicate entity identities.");
         void CheckCell(int index)

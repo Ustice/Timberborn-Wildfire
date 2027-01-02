@@ -38,9 +38,10 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             throw new InvalidOperationException("Shader path");
     }
 
-    private static FireSimMaterialHandoffRequest NewTree(int index, uint slot = 1) =>
+    private static FireSimMaterialHandoffRequest NewPlant(int index, uint slot = 1,
+        WildfireMaterialClass plant = WildfireMaterialClass.Tree) =>
         FireSimMaterialHandoffRequest.Fresh(index, default, new(7, slot),
-            new(WildfireMaterialClass.Tree, 7, WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6, 2, 1));
+            new(plant, 7, WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6, 2, 1));
 
     [Fact]
     public void TheUploadViewCannotChangeTheFuelAcknowledgedByTheCoordinator()
@@ -50,7 +51,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         var backend = new UploadBackend(source) { TryReplacingReceipt = true };
         step.StageSettledField(backend, 1);
         step.PlanSettledField(backend, s => s.Tick);
-        step.TryHandoffMaterial(backend, new(1, [NewTree(0)]), _ => { });
+        step.TryHandoffMaterial(backend, new(1, [NewPlant(0)]), _ => { });
         Assert.Equal(1, backend.Uploaded);
         step.StageSettledField(backend, 1);
         var committed = step.PlanSettledField(backend, FireSimSnapshotValidation.ValidateAndClone);
@@ -58,22 +59,27 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Theory]
-    [InlineData(0, 0)]
-    [InlineData(1, 2)]
-    [InlineData(2, 3)]
-    [InlineData(3, 1)]
-    public void NewSlotsOnBareSoilAndAirMatchThePublishedFieldAndIndependentSave(int soilWater, int airWater)
+    [InlineData(0, 0, 0, 0, WildfireMaterialClass.Tree)]
+    [InlineData(1, 2, 0, 0, WildfireMaterialClass.Tree)]
+    [InlineData(2, 3, 0, 0, WildfireMaterialClass.Tree)]
+    [InlineData(3, 1, 0, 0, WildfireMaterialClass.Tree)]
+    [InlineData(2, 0, 1, 0, WildfireMaterialClass.Crop)]
+    [InlineData(0, 3, 3, 7, WildfireMaterialClass.Tree)]
+    public void PlantingPreservesWaterAndLandedAshInThePublishedFieldAndIndependentSave(
+        int soilWater, int airWater, byte ash, byte contamination, WildfireMaterialClass plant)
     {
+        uint deposit = new WildfireTransportFieldState(0, 0, 0, ash, contamination, false).Pack();
         var source = LargeQuietField();
         source.CompanionFields[0] = FireSimBaselineDefinition.OpenSoil.CompanionMaterial;
         int last = source.Grid.CellCount - 1;
+        source.TransportFields[0] = deposit;
         source.Cells[0] = PackedCell.SetWater(0, soilWater);
         source.Cells[last] = PackedCell.SetWater(0, airWater);
         var step = new FireSimStepCoordinator(source, 2);
         var backend = new UploadBackend(source) { FailingStage = "read" };
-        var batch = new FireSimMaterialHandoffBatch(1, [NewTree(last, 2), NewTree(0)]);
+        var batch = new FireSimMaterialHandoffBatch(1, [NewPlant(last, 2, plant), NewPlant(0, 1, plant)]);
         step.StageSettledField(backend, 1);
-        Assert.True(step.TryObserveSettledField(backend, out var prior, out _));
+        Assert.True(step.TryObserveSettledField(backend, out var prior, out var beforeAir));
         step.PlanSettledField(backend, s => s.Tick);
         FireSimMaterialHandoffReceipt? receipt = null;
         var result = step.TryHandoffMaterial(backend, batch, value => receipt = value);
@@ -89,13 +95,16 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal((uint)prior[0], receipt.Cells[0].PriorCell);
         Assert.Equal((uint)prior[last], receipt.Cells[1].PriorCell);
         step.StageSettledField(backend, 1);
-        Assert.True(step.TryObserveSettledField(backend, out var after, out _));
+        Assert.True(step.TryObserveSettledField(backend, out var after, out var afterAir));
+        Assert.Equal(deposit, beforeAir[0]);
+        Assert.Equal(deposit, afterAir[0]);
         Assert.Equal(soilWater, PackedCell.Water(after[0]));
         Assert.Equal(airWater, PackedCell.Water(after[last]));
         Assert.Equal(6, PackedCell.Fuel(after[0]));
         Assert.Equal(6, PackedCell.Fuel(after[last]));
         Assert.Equal(0, after[1]);
         var carried = step.PlanSettledField(backend, FireSimSnapshotValidation.ValidateAndClone);
+        Assert.Equal(deposit, carried.TransportFields[0]);
         Assert.Equal(1, backend.Captures);
         Assert.Equal(1u, carried.MaterialAuthority.LastAttemptToken);
         Assert.Equal(2, carried.MaterialAuthority.KnownSlots.Length);
@@ -109,7 +118,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         var source = LargeQuietField();
         var step = new FireSimStepCoordinator(source, 2);
         var backend = new UploadBackend(source) { FailAfterFirstCell = true };
-        var batch = new FireSimMaterialHandoffBatch(1, [NewTree(1), NewTree(2, 2)]);
+        var batch = new FireSimMaterialHandoffBatch(1, [NewPlant(1), NewPlant(2, 2)]);
         step.StageSettledField(backend, 1);
         step.PlanSettledField(backend, s => s.Tick);
         var failure = Assert.Throws<FireSimStepInputException>(() =>
@@ -126,7 +135,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     [InlineData("solid")]
     [InlineData("contamination")]
     [InlineData("river")]
-    [InlineData("ash")]
+    [InlineData("falling ash")]
+    [InlineData("ash above")]
     [InlineData("heat")]
     [InlineData("queued")]
     [InlineData("paid")]
@@ -135,23 +145,26 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     [InlineData("no plan")]
     public void OneIneligibleCellOrInputKeepsTheWholeTransactionOnTheShader(string reason)
     {
-        var source = LargeQuietField();
+        var source = reason == "ash above" ? QuietField(new(2, 1, 2)) : LargeQuietField();
         if (reason == "fuel") source.Cells[1] = PackedCell.SetFuel(0, 1);
         if (reason == "solid") source.Cells[1] = (ushort)FireSimBaselineDefinition.SolidTerrain.PackedMaterial;
         if (reason == "contamination") source.CompanionFields[1] =
             (WildfireMaterialFieldState.Empty with { SoilContamination = 1 }).Pack();
-        if (reason == "ash")
+        if (reason == "ash above")
         {
-            source.CompanionFields[1] = FireSimBaselineDefinition.OpenSoil.CompanionMaterial;
-            source.TransportFields[1] = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
+            source.CompanionFields[3] = FireSimBaselineDefinition.OpenSoil.CompanionMaterial;
+            source.TransportFields[3] = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
+            Assert.True(FireSimRest.IsStationary(source));
         }
+        if (reason == "falling ash")
+            source.TransportFields[1] = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
         if (reason == "river") source.CompanionFields[1] = FireSimBaselineDefinition.Badwater.CompanionMaterial;
         if (reason == "heat") source.Cells[1] = PackedCell.SetHeat(0, 1);
         var step = new FireSimStepCoordinator(source, 2);
         var backend = new UploadBackend(source) { InitializationLimit = reason == "capacity" ? 1 : 2 };
         var other = reason == "mixed" ? FireSimMaterialHandoffRequest.SetBaseline(1, default,
-            FireSimBaselineDefinition.Water) : NewTree(1, 2);
-        var batch = new FireSimMaterialHandoffBatch(1, [NewTree(0), other]);
+            FireSimBaselineDefinition.Water) : NewPlant(1, 2);
+        var batch = new FireSimMaterialHandoffBatch(1, [NewPlant(0), other]);
         if (reason == "queued") step.RegisterChange(new(2, SetWater: 1));
         if (reason != "no plan")
         {

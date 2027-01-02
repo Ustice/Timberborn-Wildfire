@@ -13,6 +13,12 @@ from presentation import aligned_cpu_frames
 from recording import require
 
 
+# Midpoints between the 2-, 3- and 4-refresh intervals at 60 Hz.
+# Compare raw Unity durations. Rounding would merge nearby samples.
+SEVERE_60HZ_MS = 2500 / 60
+FOUR_REFRESH_60HZ_MS = 3500 / 60
+
+
 @dataclass(frozen=True)
 class Window:
     tick: int
@@ -101,7 +107,8 @@ def unity_stats(windows):
     peaks = peak_stats([w.peak for w in windows])
     next_first = [w for w in windows if w.next_slow and not w.tick_slow]
     slow = [ms for w in windows for ms in w.frames if ms >= 25]
-    return dict(**peaks, tickFrameOver25=sum(w.tick_slow for w in windows),
+    return dict(**peaks, severe60Hz=sum(w.peak >= SEVERE_60HZ_MS for w in windows),
+                tickFrameOver25=sum(w.tick_slow for w in windows),
                 nextFrameOver25=sum(w.next_slow for w in windows),
                 nextFrameFirstOver25=len(next_first),
                 nextFrameFirstWithSlowTickGap=sum(w.callbacks[0] >= 25 for w in next_first),
@@ -129,12 +136,30 @@ def first_over_25(windows):
                 medianFramesAfterCpu=median(delays) if delays else None)
 
 
+def elapsed_60hz(windows):
+    """Compare time from the tick frame through the first two and six intervals."""
+    for n in (2, 6):
+        pairs = [(sum(w.cpu_frames[:n]), sum(w.frames[:n])) for w in windows
+                 if len(w.cpu_frames) >= n and len(w.frames) >= n]
+        if not pairs:
+            break
+        threshold = (n + 0.5) * 1000 / 60
+        cpu, unity = zip(*pairs)
+        yield dict(frames=n, count=len(pairs),
+                   medianCpuMs=round(median(cpu), 3), medianUnityMs=round(median(unity), 3),
+                   both=sum(min(c, u) >= threshold for c, u in pairs),
+                   cpuOnly=sum(c >= threshold > u for c, u in pairs),
+                   unityOnly=sum(u >= threshold > c for c, u in pairs))
+
+
 def summary(windows):
     require(windows, "No complete windows")
     callbacks = peak_stats([max(w.callbacks) for w in windows])
     result = dict(count=len(windows), callbacks=callbacks, unity=unity_stats(windows))
     if clocks := first_over_25(windows):
         result["firstOver25"] = clocks
+    if elapsed := list(elapsed_60hz(windows)):
+        result["elapsed60Hz"] = elapsed
     return result
 
 
@@ -204,6 +229,14 @@ def scheduled_shifts(windows):
     return result
 
 
+def between_step_pacing(rows):
+    """Compare the opening callback gaps with later Unity stalls at one speed."""
+    opening = [w.callbacks[0] for w in rows[2:10] if not w.due]
+    later = [w for w in rows[10:] if not w.due]
+    return dict(openingTicks=len(opening), medianOpeningGapMs=round(median(opening), 3),
+                laterTicks=len(later), laterOver25=sum(w.peak >= 25 for w in later))
+
+
 def by_speed(windows):
     # A speed change can happen in the middle of a window on a boundary
     # tick. Include only the 95 complete windows within each speed.
@@ -213,6 +246,7 @@ def by_speed(windows):
         rows = [w for w in windows if (speed - 1) * 96 < w.tick < speed * 96]
         # Keep the full sample and also isolate ticks 3–95 after each speed starts.
         result.append(dict(speed=speed, pacing=pacing(rows), steadyPacing=steady_pacing(rows[2:]),
+                           betweenStepPacing=between_step_pacing(rows),
                            scheduledByPriorShift=scheduled_shifts(rows),
                            scheduled=summary([w for w in rows if w.due]),
                            between=summary([w for w in rows if not w.due])))
@@ -283,6 +317,23 @@ def fire_periods(pairs):
     return speed_report(pairs, stats)
 
 
+def severity_60hz(rows):
+    """Track peak changes even when both windows crossed 25 ms."""
+    def split(window):
+        return window.peak < SEVERE_60HZ_MS and sum(ms >= 25 for ms in window.frames) == 2
+
+    def single(window):
+        return (SEVERE_60HZ_MS <= window.peak < FOUR_REFRESH_60HZ_MS
+                and sum(ms >= 25 for ms in window.frames) == 1)
+
+    return dict(previous=sum(p.previous.peak >= SEVERE_60HZ_MS for p in rows),
+                current=sum(p.current.peak >= SEVERE_60HZ_MS for p in rows),
+                previousOnly=sum(p.previous.peak >= SEVERE_60HZ_MS > p.current.peak for p in rows),
+                currentOnly=sum(p.current.peak >= SEVERE_60HZ_MS > p.previous.peak for p in rows),
+                splitToSingle=sum(split(p.previous) and single(p.current) for p in rows),
+                singleToSplit=sum(single(p.previous) and split(p.current) for p in rows))
+
+
 def build_comparison(previous, current, deltas, fire=FireClock()):
     pairs = list(complete_pairs(previous, current, deltas, fire))
 
@@ -291,7 +342,7 @@ def build_comparison(previous, current, deltas, fire=FireClock()):
         if deltas is not None:
             costs = dict(medianChangeMs=round(median(p.phase_change for p in rows), 3),
                          faster=sum(p.phase_change < 0 for p in rows))
-        return dict(count=len(rows), **costs,
+        return dict(count=len(rows), **costs, severity60Hz=severity_60hz(rows),
                     medianPeakChangeMs=round(median(p.current.peak - p.previous.peak for p in rows), 3),
                     previousOver25=sum(p.previous.peak >= 25 for p in rows),
                     currentOver25=sum(p.current.peak >= 25 for p in rows),
