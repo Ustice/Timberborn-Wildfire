@@ -10,6 +10,18 @@ The original score, musical arrangements and recordings are available under [CC 
 
 The [MIT License](../../LICENSE) covers the build scripts. Timberborn’s music remains with the game.
 
+## Build the music locally
+
+Download the [Embers on the Wind source kit](https://github.com/Ustice/Timberborn-Wildfire/releases/tag/music-embers-1.0) and unpack the named music ZIP. The automatic GitHub source archives contain the mod repository. Only the music ZIP includes all 193 individual recordings. Use Python 3 with NumPy. In the extracted `Embers` directory run
+
+```sh
+python3 build.py Original --check
+```
+
+This rebuilds the 11 WAVs and cue table from playtest 0.1.0.337 and verifies every file against its SHA-256 digest. It also creates an optional REAPER preview. No Timberborn audio or game installation is needed to build the score.
+
+To try a remix, edit the `Wood` row in the `Embers` section of `Second-Wind/Score.json`. Swap the first `slow` and `walk`, then run `python3 build.py Remix`. Only `Music/spark.wav` should change. Use a fresh output folder each time. REAPER project edits are independent of the scripted game mix.
+
 ## Embers on the Wind in Timberborn
 
 The [player pack](../../src/Wildfire.Timberborn/Data/Music) ships in the mod’s Music folder. Adjust Timberborn’s Music slider to balance both soundtracks against the settlement. No authoring tools are required for playback or packaging.
