@@ -58,6 +58,8 @@ def check_shift(folder, parent, queued, first, end, log):
         steady_clock(queued, sample)
         require(sample.tick == queued.tick + age and not sample.order and not sample.burning,
                 "Stale burn remained or lit")
+        if queued.order.endswith("/smoke"):
+            require(not sample.smoke, "Cancelled burn still emitted smoke")
         for tree in (21022, 21023, 21122, 21123):
             require(sample.trees[tree] == queued.trees[tree] and sample.fuel(tree) == queued.fuel(tree) and
                     tree not in sample.dead, "Unexpected pine loss")

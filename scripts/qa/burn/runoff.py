@@ -38,7 +38,10 @@ def check_runoff(folder, log, profile, start, first, middle, end):
     if any((start.smoke, start.ash(), start.soil, start.water_peak, first.ash(), first.soil, first.water_peak)):
         raise ValueError("Expected a clean start without ash, western soil or water pollution")
     heat = first.cells[21023] >> 4 & 15
-    if heat != (13 if legacy else 3):
+    # The spark now lands at tick 1889. Its pressure roll is 8 against 8,
+    # so this pine gets no extra heat on its first burning step.
+    primed = start.order.endswith("/smoke")
+    if heat != (13 if legacy else 2 if primed else 3):
         raise ValueError("Unexpected heat release at pine base")
     smoke = min(5, 1 + heat // 3)
     if (first.smoke, first.tainted_smoke) != (smoke, smoke if profile else 0):
@@ -48,7 +51,10 @@ def check_runoff(folder, log, profile, start, first, middle, end):
     # The smaller plume lands short of the river. A separate late
     # release brings water to the ash to exercise actual pollution.
     if not legacy:
-        if (folder / "tree-layers").exists():
+        if primed and not profile and not (folder / "release").exists():
+            plume = (66, 67, 0)
+            settled = (0, 64, 0)
+        elif (folder / "tree-layers").exists():
             # One pine is at 21% growth. With two fewer upper layers,
             # the last isolated flame burns longer and leaves smoke at 120.
             tainted = {"": 0, "roots": 23, "whole": 43}[profile]

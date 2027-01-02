@@ -20,6 +20,12 @@ units across the grove. Earlier results below used 96 units. The
 the saved growth fraction. A newly spawned tree in the burn area still
 fails strict replay comparison.
 
+In the fixed clean grove, expect a wisp at tick 1888 without heat, flame
+or fuel loss. The first fire alert should focus the pine at tick 1889.
+Moving the spark one step changes the deterministic burn rolls. The
+current clean run ends with 64 ash and no smoke. Older runs below use
+their own ignition timing and field checks.
+
 ## Reproduce the comparison
 
 Run one command at a time on the development Mac with Steam open and Unity
@@ -40,14 +46,16 @@ environment variable, allow and corner use ordinary weather and staffing.
 Use the same parent for both restarts. The second restart changes only the
 time of the next wind change in a fresh copy. Timberborn chooses the new
 wind. Check the warning in the first frame and the saved order before and
-after the first step. This exercises newly confirmed orders. Legacy orders
-lack wind data and retain their original eligibility checks.
+after the first step. Orders saved before the smoke lead-in keep their
+original timing. Two-field orders lack wind data. Five-field orders check
+the reviewed wind before striking the spark.
 Keep every save and log private.
 
 The fixed comparison postpones the next wind roll past the trial and pauses
 the Fire Bell. The observer checks the real tool's selection callback and
 native modal events. It bypasses mouse picking. It cancels, saves, confirms,
-saves while still paused, then records the first and 120th fire steps.
+saves while still paused, then records both opening steps and the aftermath
+at step 120.
 Resume starts a new game process from the confirmed save without touching
 the tool. The corner setup deletes just the two side neighbours via the
 native entity service in the disposable world. One preparation step settles

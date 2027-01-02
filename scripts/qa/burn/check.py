@@ -14,7 +14,8 @@ from snapshot import Snapshot, require, steady_clock
 def compare_replay(control, folder, queued, duration):
     changes = set()
     opening = (0, 1, 2) if queued.order.endswith("/smoke") else (0, 1)
-    for step in (*opening, 25, 45, 58, 59, 80, duration):
+    checkpoints = (*opening, 25, 45, 58, 59, 80, duration)
+    for step in checkpoints:
         name = {0: "queued", 1: "first", duration: "after"}.get(step, f"step-{step}") + ".timber"
         a = Snapshot(control / name)
         b = Snapshot(folder / name)
@@ -38,7 +39,7 @@ def compare_replay(control, folder, queued, duration):
             print("New plant cells (original, replay)", original, replay, "unexplained", len(other), other[:8])
             plants = sorted(a.plants.items() ^ b.plants.items())
             print("Checkpoint", step, "native plant differences", plants[:12])
-    print("All eight checkpoints match in time, heat, flame and transport")
+    print(f"All {len(checkpoints)} checkpoints match in time, heat, flame and transport")
     require(not changes, f"Cold packed cells differed across replay: {sorted(changes)[:12]}")
 
 
@@ -166,6 +167,10 @@ def audit(folder, control=None):
         require(queued.smoke == 0 and first.smoke == 1 and first.tainted_smoke == int(bool(profile)),
                 "Expected one wisp with the pine's contamination")
         ignition = Snapshot(folder / "step-2.timber")
+        alert = re.search(r"^wildfire_timberborn_player_fire_alert_updated .*?tick=(\d+) fire_started=([1-9]\d*) "
+                          r".*?focus_cell_index=(\d+) ", log, re.M)
+        require(alert and tuple(map(int, alert.groups())) == (ignition.tick, 1, root),
+                "First fire alert should follow the wisp and focus the burning base")
         require(ignition.tick == first.tick + 1 and ignition.trees[root] == first.trees[root],
                 "Missed spark or changed owner")
     require(ignition.burning == {root} and not ignition.order, "Expected one base ignition")
