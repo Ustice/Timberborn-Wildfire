@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../build/Counterpoint.targets" />
+  <!-- Exercise the actual adapter and pack without loading any game assemblies. -->
+  <ItemGroup>
+    <Compile Include="../../src/Wildfire.Timberborn/Audio/FireScore.cs" />
+    <Compile Include="../../src/Wildfire.Timberborn/Audio/IScorePlayback.cs" />
+    <Compile Include="../../src/Wildfire.Timberborn/Audio/IncidentMixer.cs" />
+    <Compile Include="../../src/Wildfire.Timberborn/Audio/ScoreFiles.cs" />
+    <Compile Include="../../src/Wildfire.Timberborn/Audio/ScoreLayers.cs" />
+    <Compile Include="../../src/Wildfire.Timberborn/Audio/ScoreTransport.cs" />
+    <Compile Include="../Wildfire.Timberborn.Tests/FireScoreTests.cs" />
+    <Compile Include="../Wildfire.Timberborn.Tests/IncidentMixerTests.cs" />
+    <Compile Include="../Wildfire.Timberborn.Tests/ScoreTransportTests.cs" />
+    <Compile Include="../Wildfire.Timberborn.Tests/PlayerMusicTests.cs" />
+  </ItemGroup>
+</Project>

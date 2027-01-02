@@ -2,9 +2,9 @@ namespace Wildfire.Timberborn.Audio;
 
 // Only the audio thread owns the playheads. A game update can request another
 // passage at any time without moving the beat or interrupting a crossfade.
-internal sealed class ScoreTransport
+internal sealed class ScoreTransport : IScorePlayback
 {
-    internal const int Bar = ScoreFiles.Rate * 5 / 4;
+    private const int Bar = ScoreFiles.Bar;
     private const int Pair = 2 * Bar;
     private const int Channels = ScoreFiles.Channels;
     private readonly float[][] _parts;
@@ -16,21 +16,23 @@ internal sealed class ScoreTransport
     private volatile bool _finished;
     internal volatile Passage Requested = Passage.Silent;
 
-    internal bool Finished => _finished;
+    public bool Finished => _finished;
+    private volatile int _blocks;
+    public int RenderedBlocks => _blocks;
+
+    public void Request(Passage passage, ScoreColor colors, float lead) => Requested = passage;
 
     internal ScoreTransport(float[][] parts)
     {
-        if (parts.Length != (int)Passage.Silent) throw new ArgumentException("Expected four loops and an ending.");
-        for (int i = 0; i < (int)Passage.Relief; i++)
-            if (parts[i].Length == 0 || parts[i].Length % (Channels * Pair) != 0)
-                throw new ArgumentException("Each loop must contain whole pairs of bars.");
+        ScoreFiles.ValidateSections(parts);
         _parts = parts;
     }
 
     // Unity supplies interleaved stereo. No allocation, locking or engine
     // calls in this callback. A block may span any number of musical events.
-    internal void Render(float[] data)
+    public void Render(float[] data)
     {
+        _blocks++;
         if (data.Length % Channels != 0) throw new ArgumentException("Expected complete stereo frames.");
         int offset = 0;
         while (offset < data.Length)

@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class ScoreTransportTests
 {
-    private const int Bar = ScoreTransport.Bar * ScoreFiles.Channels;
+    private const int Bar = ScoreFiles.Bar * ScoreFiles.Channels;
     private static readonly float[][] Parts = Enumerable.Range(0, 5)
         .Select(i => Enumerable.Range(0, 4 * Bar).Select(n => (float)(i + 1) * .05f + n * 1e-7f).ToArray())
         .ToArray();

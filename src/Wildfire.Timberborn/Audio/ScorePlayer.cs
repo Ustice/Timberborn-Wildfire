@@ -14,8 +14,7 @@ internal sealed class ScorePlayer : IDisposable
     private readonly List<AudioSource> _voices = new();
     private readonly AudioSource? _accident;
     private readonly AudioSource _music;
-    private readonly ScoreTransport _transport;
-    private readonly IncidentMixer? _mixer;
+    private readonly IScorePlayback _playback;
     private readonly NativeCues? _cues;
     private ScoreColor _colors;
     private float _blend, _fadeRate, _announcement, _lead;
@@ -28,12 +27,11 @@ internal sealed class ScorePlayer : IDisposable
         _native = native;
         try
         {
-            _transport = new ScoreTransport(files.Sections);
             _cues = files.Layers?.Cues;
-            _mixer = files.Layers == null ? null : new IncidentMixer(files);
+            _playback = files.Layers == null ? new ScoreTransport(files.Sections) : new IncidentMixer(files);
             _music = Add(group, true);
-            _music.clip = AudioClip.Create("Wildfire score", ScoreTransport.Bar * 2, ScoreFiles.Channels,
-                ScoreFiles.Rate, true, Render);
+            _music.clip = AudioClip.Create("Wildfire score", ScoreFiles.Bar * 2, ScoreFiles.Channels,
+                ScoreFiles.Rate, true, _playback.Render);
             if (files.Accident != null)
             {
                 _accident = Add(group, false);
@@ -62,13 +60,7 @@ internal sealed class ScorePlayer : IDisposable
         return voice;
     }
 
-    private void Render(float[] output)
-    {
-        if (_mixer == null) _transport.Render(output);
-        else _mixer.Render(output);
-    }
-
-    internal bool FinishedRelief => _current == Passage.Relief && (_mixer?.Finished ?? _transport.Finished);
+    internal bool FinishedRelief => _current == Passage.Relief && _playback.Finished;
 
     internal void Update(Passage target, ScoreColor colors, bool sting, float elapsed)
     {
@@ -102,13 +94,12 @@ internal sealed class ScorePlayer : IDisposable
             _announcement = 3.5f;
         _colors = colors;
         _announcement = Math.Max(0, _announcement - elapsed);
-        _transport.Requested = target;
         if (starting) _lead = (1 - _blend) / _fadeRate;
-        _mixer?.Request(target, colors, _lead);
+        _playback.Request(target, colors, _lead);
         if (starting) _music.Play();
         if (stopping) _music.Stop();
         if (target != _current || changed || replaced)
-            Debug.Log($"wildfire_music passage={target} color={colors} native={clip?.name} playing={_music.isPlaying} blocks={_mixer?.RenderedBlocks}");
+            Debug.Log($"wildfire_music passage={target} color={colors} native={clip?.name} playing={_music.isPlaying} blocks={_playback.RenderedBlocks}");
         _current = target;
         float gain = warning ? .16f : _announcement > 0 ? .55f : .92f;
         _music.volume = Mathf.MoveTowards(_music.volume, gain, elapsed * (warning ? 4f : 1.4f));

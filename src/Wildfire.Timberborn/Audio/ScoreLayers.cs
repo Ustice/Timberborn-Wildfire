@@ -15,7 +15,7 @@ internal sealed record ScoreLayers(float[] Entry, float[] Bank, float[] Crew, fl
         {
             using var f = File.OpenRead(Path.Combine(folder, name + ".wav"));
             var samples = ScoreFiles.ReadWave(f, ScoreFiles.WaveKind.Passage)[0];
-            if (samples.Length % (ScoreTransport.Bar * ScoreFiles.Channels) != 0)
+            if (samples.Length % (ScoreFiles.Bar * ScoreFiles.Channels) != 0)
                 throw new InvalidDataException("Unaligned score layer: " + name);
             return samples;
         }

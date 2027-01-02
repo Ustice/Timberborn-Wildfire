@@ -13,6 +13,7 @@ Use this page when you know the concept you need to change, but not the file yet
 
 | Need | Start In | Nearby Tests |
 | --- | --- | --- |
+| Adaptive music, WAV loading and gameplay mapping | [Counterpoint](https://github.com/Ustice/Counterpoint), `build/Counterpoint.targets`, `src/Wildfire.Timberborn/Audio/IncidentMixer.cs`, [score packs](../scripts/music/README.md) | `tests/Wildfire.Music.Tests/`, `tests/Wildfire.Timberborn.Tests/IncidentMixerTests.cs` |
 | Packed cells, fields, simulator contracts, material schema | `src/Wildfire.Core/` | `tests/Wildfire.Core.Tests/PackedCellTests.cs`, `tests/Wildfire.Core.Tests/WildfireMaterialFieldSchemaTests.cs`, `tests/Wildfire.Core.Tests/WildfireTransportFieldStateTests.cs` |
 | Compute backend, buffers, visual fields, shader snapshots | `src/Wildfire.Unity/` | `tests/Wildfire.Core.Tests/ComputeBufferGridTests.cs`, `tests/Wildfire.Core.Tests/UnityComputeFireSimulatorTests.cs`, `tests/Wildfire.Core.Tests/ShaderSnapshotHarnessTests.cs` |
 | Shared GPU encoding, queue, tick ordering and committed host inputs | `src/Wildfire.Core/FireSimGpuProtocol.cs`, `src/Wildfire.Core/FireSimChangeQueue.cs`, `src/Wildfire.Core/FireSimStepCoordinator.cs`, `src/Wildfire.Core/FireSimStepInput.cs` | `tests/Wildfire.Core.Tests/FireSimGpuProtocolTests.cs`, `tests/Wildfire.Core.Tests/FireSimStepCoordinatorTests.cs`, `tests/Wildfire.Core.Tests/FireSimStepInputTests.cs` |

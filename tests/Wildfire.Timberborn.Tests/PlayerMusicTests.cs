@@ -19,7 +19,7 @@ public sealed class PlayerMusicTests
             .Select(row => row.Split('\t')[0]).Distinct().Count());
 
         var mixer = new IncidentMixer(files);
-        var bar = new float[ScoreTransport.Bar * ScoreFiles.Channels];
+        var bar = new float[ScoreFiles.Bar * ScoreFiles.Channels];
         mixer.Request(Passage.Building, ScoreColor.Crew | ScoreColor.Drought, 0);
         mixer.Render(bar);
         Assert.Contains(bar, sample => Math.Abs(sample) > .01f);

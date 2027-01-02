@@ -1,0 +1,27 @@
+<Project>
+  <!-- Keep the mod self-contained. Compile the pinned release's source with internal visibility. -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);COUNTERPOINT_EMBEDDED</DefineConstants>
+    <CounterpointVersion>0.1.0-preview.1</CounterpointVersion>
+    <CounterpointHash>2BD69E8C39A3AB945A61E6EE96CCE1E06D35D3FE15E2B167BA880C92672971F1</CounterpointHash>
+    <_CounterpointName>Ustice.Counterpoint.$(CounterpointVersion).nupkg</_CounterpointName>
+    <_CounterpointUrl>https://github.com/Ustice/Counterpoint/releases/download/v$(CounterpointVersion)/$(_CounterpointName)</_CounterpointUrl>
+  </PropertyGroup>
+
+  <Target Name="ImportCounterpoint" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_CounterpointDir>$(IntermediateOutputPath)counterpoint/$(CounterpointVersion)/</_CounterpointDir>
+      <_CounterpointFile Condition="'$(CounterpointPackage)' == ''">$(_CounterpointDir)$(_CounterpointName)</_CounterpointFile>
+      <_CounterpointFile Condition="'$(CounterpointPackage)' != ''">$(CounterpointPackage)</_CounterpointFile>
+    </PropertyGroup>
+    <DownloadFile SourceUrl="$(_CounterpointUrl)" DestinationFolder="$(_CounterpointDir)"
+                  DestinationFileName="$(_CounterpointName)" Retries="2"
+                  Condition="'$(CounterpointPackage)' == '' And !Exists('$(_CounterpointFile)')" />
+    <VerifyFileHash File="$(_CounterpointFile)" Hash="$(CounterpointHash)" Algorithm="SHA256" />
+    <Unzip SourceFiles="$(_CounterpointFile)" DestinationFolder="$(_CounterpointDir)" />
+    <ItemGroup>
+      <Compile Include="$(_CounterpointDir)sources/Fades.cs;$(_CounterpointDir)sources/Layer.cs;$(_CounterpointDir)sources/ScoreMixer.cs;$(_CounterpointDir)sources/StereoWave.cs"
+               Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

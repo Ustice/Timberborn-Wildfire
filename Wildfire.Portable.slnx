@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wildfire.Core.Tests/Wildfire.Core.Tests.csproj" />
+    <Project Path="tests/Wildfire.Music.Tests/Wildfire.Music.Tests.csproj" />
     <Project Path="tests/Wildfire.Shader.Tests/Wildfire.Shader.Tests.csproj" />
   </Folder>
 </Solution>
