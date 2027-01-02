@@ -2,7 +2,9 @@
 
 Use the Demolition menu in a normal settlement. Select a tree or drag across
 several objects. Review the wind, nearby fuel and how many ignition points
-are outside response range, then choose Cancel or Light fire. A wet base is skipped. A confirmed spark waits for the next fire step.
+are outside response range, then choose Cancel or Light fire. A wet base is skipped. After confirmation, check for a wisp on the first fire step and a spark on
+the second. The first save should still hold the reviewed order, with the
+smoke phase complete. Older orders go straight to their spark.
 The normal fire rules determine what catches and what survives.
 
 For a private tester build, set `WILDFIRE_QA_PACKAGE` to the extracted

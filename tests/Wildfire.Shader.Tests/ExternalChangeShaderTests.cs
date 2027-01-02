@@ -41,6 +41,25 @@ public sealed class ExternalChangeShaderTests
     }
 
     [UnityShaderFact]
+    public void PlannedBurnProducesSmokeBeforeTheConditionalSpark()
+    {
+        ushort pine = PackedCell.Pack(8, 0, 3, 0, 1, 0);
+        var smoke = PlannedBurn.Kindling(0, default, WildfireMaterialFieldState.Unknown)!.Value;
+        var first = ShaderSnapshotExternalChanges.Encode(1, smoke);
+        var fixture = SingleCellFixture("planned-wisp", first) with { InitialCells = [pine] };
+        var lead = Capture(fixture);
+        Assert.Equal(pine, Assert.Single(lead.FinalPackedCells));
+        var air = WildfireTransportFieldState.Unpack(Assert.Single(lead.FinalAtmosphericFields!));
+        Assert.Equal(1, air.Smoke);
+        Assert.Equal(7, air.SmokeContamination);
+
+        var second = ShaderSnapshotExternalChanges.Encode(2, new FireSimChange(0, Ignite: true));
+        var lit = Capture(fixture with { Scenario = "planned-spark", ExternalChanges = [first, second] }, 2);
+        Assert.Empty(lit.Ticks[0].Deltas);
+        Assert.True(PackedCell.BurningLevel(Assert.Single(lit.FinalPackedCells)) > 0);
+    }
+
+    [UnityShaderFact]
     public void RepeatedWaterAdditionsSaturateAndPreserveOtherCellFields()
     {
         ushort initial = PackedCell.Pack(fuel: 13, heat: 11, flammability: 2, water: 0, terrain: 1, burningLevel: 3);

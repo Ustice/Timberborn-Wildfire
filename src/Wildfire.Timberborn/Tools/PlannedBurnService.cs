@@ -22,7 +22,6 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     private static readonly PropertyKey<string> Pending = new("Sites");
     private readonly BurnPreviewTracer _tracer = new();
     private readonly BurnOrders _orders = new();
-    private int[] _submitted = Array.Empty<int>();
 
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entities;
@@ -186,21 +185,27 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (_orders.Count == 0 || !_runtime.FireResponseEnabled || !_runtime.TryObserveFireField(out var field)) return;
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         var sites = PlannedBurn.RecheckSites(grid, field.Cells, Footprints(_orders.Owners, grid));
-        var (cells, windCancelled) = _orders.TakeMatching(sites, _wind.CurrentWind.Normalized());
-        _submitted = cells;
-        foreach (int cell in _submitted)
+        if (_runtime.CreateBurnMaterialReader() is not { } materialAt) return;
+        var (smoke, sparks, windCancelled) = _orders.Prepare(sites, _wind.CurrentWind.Normalized());
+        foreach (int cell in smoke)
+        {
+            var air = WildfireTransportFieldState.Unpack(field.TransportFields[cell]);
+            var fuel = WildfireMaterialFieldState.Unpack(materialAt(cell).PackedState);
+            if (PlannedBurn.Kindling(cell, air, fuel) is { } change)
+                system.RegisterChange(change, "planned_burn_smoke", shouldLog: false);
+        }
+        foreach (int cell in sparks)
             system.RegisterChange(new FireSimChange(cell, Ignite: true), "planned_burn", shouldLog: false);
         if (windCancelled > 0)
             _notices.SendWarningNotification(_loc.T("Wildfire.Burn.WindChanged", windCancelled));
-        else if (_submitted.Length == 0)
+        else if (smoke.Length == 0 && sparks.Length == 0 && _orders.Count == 0)
             _notices.SendWarningNotification(_loc.T("Wildfire.Burn.Changed"));
     }
 
     private void Complete(GpuFireStepResult step)
     {
-        if (_submitted.Length == 0) return;
-        var submitted = _submitted;
-        _submitted = Array.Empty<int>();
+        var submitted = _orders.Complete();
+        if (submitted.Length == 0) return;
         // Timberborn reuses one notification label. Sending a count here
         // would replace the fire warning and remove its click target.
         if (_runtime.SentWarningAt(step.Tick)) return;

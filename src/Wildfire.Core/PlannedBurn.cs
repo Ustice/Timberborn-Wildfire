@@ -30,6 +30,12 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     public int? AcrossGapTiles { get; init; }
     public BurnPlantExposure Plants { get; init; }
 
+    // Transport spends one level immediately. Leave a wisp without heating
+    // the fuel or thinning an existing plume before the conditional spark.
+    public static FireSimChange? Kindling(int cell, WildfireTransportFieldState air, WildfireMaterialFieldState fuel) =>
+        air.Smoke >= 2 ? null : new FireSimChange(cell, SetSmoke: 2,
+            SetSmokeContamination: Math.Max(air.SmokeContamination, fuel.SmokeContamination));
+
     // Once confirmed, only the owner, spark cell and wind govern dispatch.
     // Never repeat the landscape survey during the fire step.
     public static BurnSite[] RecheckSites(FireGrid grid, IReadOnlyList<ushort> field,

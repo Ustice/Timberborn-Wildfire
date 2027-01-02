@@ -36,9 +36,60 @@ public sealed class BurnOrdersTests
         orders.Add([_pine], East);
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
-        Assert.Equal(new[] { 13, 41 }, restored.TakeMatching([_pine, _oak], East).Cells);
-        Assert.Empty(restored.TakeMatching([_pine, _oak], East).Cells);
-        Assert.Equal("", restored.Encode());
+        var first = restored.Prepare([_pine, _oak], East);
+        Assert.Equal(new[] { 13, 41 }, first.Smoke);
+        Assert.Empty(first.Sparks);
+        Assert.Empty(restored.Complete());
+
+        var primed = new BurnOrders();
+        Assert.True(primed.Restore(restored.Encode()));
+        var second = primed.Prepare([_pine, _oak], East);
+        Assert.Empty(second.Smoke);
+        Assert.Equal(new[] { 13, 41 }, second.Sparks);
+        Assert.Equal(second.Sparks, primed.Complete());
+        Assert.Empty(primed.Prepare([_pine, _oak], East).Sparks);
+        Assert.Equal("", primed.Encode());
+    }
+
+    [Fact]
+    public void NewSelectionDoesNotRestartOrSkipAnotherSitesLeadIn()
+    {
+        var orders = new BurnOrders();
+        orders.Add([_pine], East);
+        orders.Prepare([_pine], East);
+        orders.Complete();
+        orders.Add([_pine, _oak], East);
+        var mixed = orders.Prepare([_pine, _oak], East);
+        Assert.Equal(41, Assert.Single(mixed.Sparks));
+        Assert.Equal(13, Assert.Single(mixed.Smoke));
+        orders.Complete();
+        Assert.Equal(13, Assert.Single(orders.Prepare([_oak], East).Sparks));
+    }
+
+    [Fact]
+    public void RetryCannotSubmitTheSparkAlongsideItsWisp()
+    {
+        var orders = new BurnOrders();
+        orders.Add([_pine], East);
+        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Smoke));
+        var retry = orders.Prepare([_pine], East);
+        Assert.Empty(retry.Smoke);
+        Assert.Empty(retry.Sparks);
+        Assert.Empty(orders.Complete());
+        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Sparks));
+    }
+
+    [Fact]
+    public void SmokeDoesNotCommitAnUnsafeSpark()
+    {
+        var orders = new BurnOrders();
+        orders.Add([_pine, _oak], East);
+        orders.Prepare([_pine, _oak], East);
+        orders.Complete();
+        var result = orders.Prepare([_pine, new(Guid.NewGuid(), 13)], FireSimWind.None);
+        Assert.Empty(result.Sparks);
+        Assert.Equal(1, result.WindCancelled);
+        Assert.Empty(orders.Owners);
     }
 
     [Fact]
@@ -46,8 +97,9 @@ public sealed class BurnOrdersTests
     {
         var orders = new BurnOrders();
         orders.Add([_pine, _oak, new(Guid.NewGuid(), 47)], East);
-        Assert.Empty(orders.TakeMatching([new(Guid.NewGuid(), _pine.Cell), _oak with { Cell = 14 }], East).Cells);
-        Assert.Empty(orders.TakeMatching([_pine, _oak], East).Cells);
+        Assert.Empty(orders.Prepare([new(Guid.NewGuid(), _pine.Cell), _oak with { Cell = 14 }], East).Smoke);
+        orders.Complete();
+        Assert.Empty(orders.Prepare([_pine, _oak], East).Smoke);
     }
 
     [Theory]
@@ -61,10 +113,12 @@ public sealed class BurnOrdersTests
         orders.Add([_pine, _oak], East);
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
-        var (cells, cancelled) = restored.TakeMatching([_pine, _oak], new(x, y, strength));
-        Assert.Empty(cells);
+        var (smoke, sparks, cancelled) = restored.Prepare([_pine, _oak], new(x, y, strength));
+        Assert.Empty(smoke);
+        Assert.Empty(sparks);
         Assert.Equal(2, cancelled);
-        Assert.Empty(restored.TakeMatching([_pine, _oak], East).Cells);
+        restored.Complete();
+        Assert.Empty(restored.Prepare([_pine, _oak], East).Smoke);
     }
 
     [Fact]
@@ -79,8 +133,9 @@ public sealed class BurnOrdersTests
         orders.Add([_oak], north);
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
-        var (cells, cancelled) = restored.TakeMatching([_oak, _pine, older, new(Guid.NewGuid(), 75)], north);
-        Assert.Equal(new[] { 13, 44 }, cells);
+        var (smoke, sparks, cancelled) = restored.Prepare([_oak, _pine, older, new(Guid.NewGuid(), 75)], north);
+        Assert.Equal(13, Assert.Single(smoke));
+        Assert.Equal(44, Assert.Single(sparks));
         Assert.Equal(1, cancelled);
     }
 
@@ -93,14 +148,16 @@ public sealed class BurnOrdersTests
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
         var rounded = new FireSimWind(-.79999995f, .6f, .21104331f);
-        Assert.Equal(41, Assert.Single(restored.TakeMatching([_pine], rounded).Cells));
+        Assert.Equal(41, Assert.Single(restored.Prepare([_pine], rounded).Smoke));
         orders.Add([_pine], FireSimWind.None);
         Assert.True(restored.Restore(orders.Encode()));
-        Assert.Equal(1, restored.TakeMatching([_pine], East).WindCancelled);
-        Assert.Equal(41, Assert.Single(orders.TakeMatching([_pine], default).Cells));
+        Assert.Equal(1, restored.Prepare([_pine], East).WindCancelled);
+        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], default).Smoke));
     }
 
     [Theory]
+    [InlineData("1/0/0.6/bad")]
+    [InlineData("1/0/0.6/smoke/smoke")]
     [InlineData("0/0/1")]
     [InlineData("1/0/-1")]
     [InlineData("NaN/0/1")]
@@ -112,7 +169,7 @@ public sealed class BurnOrdersTests
     {
         var orders = new BurnOrders();
         Assert.False(orders.Restore($"{_pine.Owner:N}/41,{_oak.Owner:N}/13/{wind}"));
-        Assert.Empty(orders.TakeMatching([_pine, _oak], East).Cells);
+        Assert.Empty(orders.Prepare([_pine, _oak], East).Smoke);
     }
 
     [Fact]

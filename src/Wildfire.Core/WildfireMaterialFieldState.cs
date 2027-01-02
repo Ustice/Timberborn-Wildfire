@@ -26,10 +26,12 @@ public readonly record struct WildfireMaterialFieldState(
         WildfireContaminationBehavior.FailClosed);
 
     // Match SourceContamination in FireSim.compute.
-    public bool EmitsTaintedSmoke =>
+    public byte SmokeContamination =>
         ContaminationBehavior is WildfireContaminationBehavior.TaintedSource or WildfireContaminationBehavior.FailClosed ||
-        AshQuality == WildfireAshQuality.Tainted ||
-        (ContaminationBehavior == WildfireContaminationBehavior.TaintIfSourceContaminated && SoilContamination > 0);
+        AshQuality == WildfireAshQuality.Tainted ? (byte)7 :
+        ContaminationBehavior == WildfireContaminationBehavior.TaintIfSourceContaminated ? SoilContamination : (byte)0;
+
+    public bool EmitsTaintedSmoke => SmokeContamination > 0;
 
     public uint Pack()
     {

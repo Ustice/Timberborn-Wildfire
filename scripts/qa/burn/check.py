@@ -13,7 +13,8 @@ from snapshot import Snapshot, require, steady_clock
 
 def compare_replay(control, folder, queued, duration):
     changes = set()
-    for step in (0, 1, 25, 45, 58, 59, 80, duration):
+    opening = (0, 1, 2) if queued.order.endswith("/smoke") else (0, 1)
+    for step in (*opening, 25, 45, 58, 59, 80, duration):
         name = {0: "queued", 1: "first", duration: "after"}.get(step, f"step-{step}") + ".timber"
         a = Snapshot(control / name)
         b = Snapshot(folder / name)
@@ -156,14 +157,25 @@ def audit(folder, control=None):
         require(all(("Contaminated fuel" in line) == bool(profile) for line in reviews), "Incorrect fuel warning")
     first = Snapshot(folder / "first.timber")
     end = Snapshot(folder / "after.timber")
-    require(first.tick == queued.tick + 1 and first.burning == {root} and not first.order,
-            "Expected one base ignition")
+    require(first.tick == queued.tick + 1, "Missed first fire step")
+    ignition = first
+    if queued.order.endswith("/smoke"):
+        require(first.order == queued.order.removesuffix("/smoke") and not first.burning and
+                first.fuel(root) == queued.fuel(root) and first.cells[root] == queued.cells[root],
+                "Wisp changed the pine or lost its spark")
+        require(queued.smoke == 0 and first.smoke == 1 and first.tainted_smoke == int(bool(profile)),
+                "Expected one wisp with the pine's contamination")
+        ignition = Snapshot(folder / "step-2.timber")
+        require(ignition.tick == first.tick + 1 and ignition.trees[root] == first.trees[root],
+                "Missed spark or changed owner")
+    require(ignition.burning == {root} and not ignition.order, "Expected one base ignition")
     require(end.tick == queued.tick + duration and not end.order, "Order survived dispatch")
     require(first.trees[root] == queued.trees[root] == end.trees[root], "Tree identity changed")
     if (folder / "fixed").exists():
         steady_clock(queued, first)
+        steady_clock(queued, ignition)
         steady_clock(queued, end)
-        require(queued.wind == first.wind == end.wind and end.wind["NextWindChangeTime"] == 7,
+        require(queued.wind == first.wind == ignition.wind == end.wind and end.wind["NextWindChangeTime"] == 7,
                 "Expected one steady wind")
         staffed = (folder / "staffed").exists()
         require(queued.bells == first.bells == end.bells == [not staffed], "Incorrect bell staffing")
@@ -203,7 +215,7 @@ def audit(folder, control=None):
         require(end.wood(expected) == expected_remaining, "Unexpected fuel loss")
         if close:
             settled = end if release is None else check_late_release(folder, log, profile, queued, end, release)
-            check_runoff(folder, log, profile, queued, first, Snapshot(folder / "step-58.timber"), settled)
+            check_runoff(folder, log, profile, queued, ignition, Snapshot(folder / "step-58.timber"), settled)
         else:
             require(queued.ash() == 0 and end.ash() == 8 and "prepared=0 removed=0 taint_volume=0" in log,
                     "Unexpected diagonal ash or washout")

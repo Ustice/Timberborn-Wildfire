@@ -15,7 +15,9 @@ class PendingWindTests(TestCase):
         self.assertFalse(reviewed(snapshot, 3))
         snapshot.order = "pine/3/0.6/0.8/0.2"
         self.assertTrue(reviewed(snapshot, 3))
-        for order in ("pine/3/0.6/-0.8/0.2", "pine/3/0.6/0.8/0.3", "pine/3/NaN/0.8/0.2",
+        snapshot.order += "/smoke"
+        self.assertTrue(reviewed(snapshot, 3))
+        for order in ("pine/3/0.6/0.8/0.2/bad", "pine/3/0.6/-0.8/0.2", "pine/3/0.6/0.8/0.3", "pine/3/NaN/0.8/0.2",
                       "pine/4/0.6/0.8/0.2", "pine/3/0.6/0.8", "other/3"):
             with self.subTest(order=order), self.assertRaises(ValueError):
                 snapshot.order = order

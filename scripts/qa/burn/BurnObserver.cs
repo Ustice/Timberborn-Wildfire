@@ -109,7 +109,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 }
                 if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 51 or 52 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
-                if (step is 1 or 25 or 45 or 58 or 59 or 80)
+                if (step is 1 or 2 or 25 or 45 or 58 or 59 or 80)
                 {
                     speed.ChangeSpeed(0);
                     ticker.FinishFullTick();

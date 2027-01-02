@@ -6,6 +6,22 @@ public sealed class PlannedBurnTests
     private static readonly Guid Pine = Guid.NewGuid();
 
     [Fact]
+    public void KindlingOnlyAddsAWispAndKeepsTheSourceGrade()
+    {
+        var fuel = WildfireMaterialFieldState.Empty with {
+            ContaminationBehavior = WildfireContaminationBehavior.TaintIfSourceContaminated, SoilContamination = 3
+        };
+        var expected = new FireSimChange(41, SetSmoke: 2, SetSmokeContamination: 3);
+        Assert.Equal(expected, PlannedBurn.Kindling(41, default, fuel));
+        Assert.Equal(expected with { SetSmokeContamination = 0 }, PlannedBurn.Kindling(41, default, default));
+        Assert.Equal(expected with { SetSmokeContamination = 7 },
+            PlannedBurn.Kindling(41, default, fuel with { AshQuality = WildfireAshQuality.Tainted }));
+        var plume = WildfireTransportFieldState.Empty with { Smoke = 1, SmokeContamination = 5 };
+        Assert.Equal(expected with { SetSmokeContamination = 5 }, PlannedBurn.Kindling(41, plume, fuel));
+        Assert.Null(PlannedBurn.Kindling(41, plume with { Smoke = 2 }, fuel));
+    }
+
+    [Fact]
     public void RootsAreStableAndWetOrHotTreesDoNotRedirectSparks()
     {
         ushort[] field = [Dry, PackedCell.SetWater(Dry, 1), Dry, 0, Dry, Dry, PackedCell.SetHeat(Dry, 1), 0];

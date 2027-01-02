@@ -12,6 +12,8 @@ def reviewed(snapshot, root):
     if snapshot.order == site:
         return False  # Historical fixture, no wind recorded.
     fields = (snapshot.order or "").split("/")
+    if len(fields) == 6 and fields[-1] == "smoke":
+        fields.pop()
     require(len(fields) == 5 and "/".join(fields[:2]) == site, "Wrong owner or ignition point")
     x, y, strength = map(float, fields[2:])
     direction = snapshot.wind["WindDirection"]
