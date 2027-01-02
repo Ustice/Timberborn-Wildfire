@@ -2,9 +2,11 @@
 
 Use the Demolition menu in a normal settlement. Select a tree or drag across
 several objects. Review the wind, nearby fuel and how many ignition points
-are outside response range, then choose Cancel or Light fire. A wet base is skipped. After confirmation, check for a wisp on the first fire step and a spark on
-the second. The first save should still hold the reviewed order, with the
-smoke phase complete. Older orders go straight to their spark.
+are outside response range, then choose Cancel or Light fire. A wet base is skipped.
+New orders smoke for five fire steps before sparking on step six. Check
+the saved countdown at steps one, two and five. The fuel should remain
+cold and intact. Old orders without a countdown spark on the first step,
+or on the second for an order ending in `/smoke`.
 The normal fire rules determine what catches and what survives.
 
 For a private tester build, set `WILDFIRE_QA_PACKAGE` to the extracted
@@ -20,11 +22,10 @@ units across the grove. Earlier results below used 96 units. The
 the saved growth fraction. A newly spawned tree in the burn area still
 fails strict replay comparison.
 
-In the fixed clean grove, expect a wisp at tick 1888 without heat, flame
-or fuel loss. The first fire alert should focus the pine at tick 1889.
-Moving the spark one step changes the deterministic burn rolls. The
-current clean run ends with 64 ash and no smoke. Older runs below use
-their own ignition timing and field checks.
+In the fixed clean grove, expect smoke at tick 1888 and the first fire
+alert focused on the pine at tick 1893. Changing the spark tick changes
+the deterministic burn rolls. At step 120 the clean grove had 67 ash,
+eight smoke units and no burning fuel.
 
 ## Reproduce the comparison
 
@@ -54,7 +55,7 @@ Keep every save and log private.
 The fixed comparison postpones the next wind roll past the trial and pauses
 the Fire Bell. The observer checks the real tool's selection callback and
 native modal events. It bypasses mouse picking. It cancels, saves, confirms,
-saves while still paused, then records both opening steps and the aftermath
+saves while still paused, then records the countdown, first flame and aftermath
 at step 120.
 Resume starts a new game process from the confirmed save without touching
 the tool. The corner setup deletes just the two side neighbours via the

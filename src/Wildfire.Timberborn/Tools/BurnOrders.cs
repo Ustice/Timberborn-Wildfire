@@ -6,7 +6,7 @@ namespace Wildfire.Timberborn.Tools;
 /// <summary>Keep intent, never heat. A replacement on the same tile cannot inherit an order.</summary>
 internal sealed class BurnOrders
 {
-    // Five native fire steps give the smoke three simulation seconds at stock speed.
+    // Count committed one-second fire steps, independent of native tick length and game speed.
     private const int SmokeSteps = 5;
     private readonly record struct Order(int Cell, FireSimWind? ReviewedWind, int Remaining);
     private Dictionary<Guid, Order> _pending = new();
