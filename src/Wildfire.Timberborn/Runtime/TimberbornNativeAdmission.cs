@@ -116,7 +116,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     TimberbornNativeMaterialFootprint.Project(waterBlocks, waterPlacement, grid));
                 waterSources.Add(source);
                 var water = identity;
-                validate.RequireBlock(() => water.Matches(_entities) && water.Block.Name == source.SpecId &&
+                validate.RequireBlock(() => water.Matches(_entities, out var currentName) && currentName == source.SpecId &&
                     water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
                 continue;
             }
