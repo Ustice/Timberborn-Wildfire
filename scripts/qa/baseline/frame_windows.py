@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from math import floor, isfinite
 from pathlib import Path
-from statistics import median
+from statistics import median, quantiles
 
 from frame_clock import FireClock, intervals, recorded_clock
 from presentation import aligned_cpu_frames
@@ -96,18 +96,26 @@ def read(folder, end, fire=None):
     return measure(trace, (folder / "unity.tsv").read_text(), end, fire, cpu=cpu)
 
 
-def peak_stats(peaks):
-    return dict(medianPeakMs=round(median(peaks), 3), over25=sum(t >= 25 for t in peaks),
-                over50=sum(t >= 50 for t in peaks), maxMs=round(max(peaks), 3))
+def interval_stats(groups):
+    peaks = [max(row) for row in groups]
+    stats = dict(medianPeakMs=round(median(peaks), 3), over25=sum(t >= 25 for t in peaks),
+                 over50=sum(t >= 50 for t in peaks), maxMs=round(max(peaks), 3))
+    # Two runs with the same median can differ by a refresh on alternate ticks.
+    totals = [sum(row[:6]) for row in groups if len(row) >= 6]
+    if totals:
+        quartiles = quantiles(totals, method="inclusive") if len(totals) > 1 else totals * 3
+        low, middle, high = (round(ms, 3) for ms in quartiles)
+        stats["openingSix"] = dict(count=len(totals), p25Ms=low, medianMs=middle, p75Ms=high)
+    return stats
 
 
 def unity_stats(windows):
     # The tick and the next interval can both run long. Only the first
     # slow interval determines which group the window belongs to.
-    peaks = peak_stats([w.peak for w in windows])
+    intervals = interval_stats([w.frames for w in windows])
     next_first = [w for w in windows if w.next_slow and not w.tick_slow]
     slow = [ms for w in windows for ms in w.frames if ms >= 25]
-    return dict(**peaks, severe60Hz=sum(w.peak >= SEVERE_60HZ_MS for w in windows),
+    return dict(**intervals, severe60Hz=sum(w.peak >= SEVERE_60HZ_MS for w in windows),
                 tickFrameOver25=sum(w.tick_slow for w in windows),
                 nextFrameOver25=sum(w.next_slow for w in windows),
                 nextFrameFirstOver25=len(next_first),
@@ -154,7 +162,7 @@ def elapsed_60hz(windows):
 
 def summary(windows):
     require(windows, "No complete windows")
-    callbacks = peak_stats([max(w.callbacks) for w in windows])
+    callbacks = interval_stats([w.callbacks for w in windows])
     result = dict(count=len(windows), callbacks=callbacks, unity=unity_stats(windows))
     if clocks := first_over_25(windows):
         result["firstOver25"] = clocks

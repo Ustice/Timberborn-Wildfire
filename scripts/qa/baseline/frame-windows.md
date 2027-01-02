@@ -143,6 +143,14 @@ For each of the `count` complete windows, find the first interval of at least
 - `sameFrame`, `cpuFirst` and `unityFirst` compare the frame numbers when both did.
 - `medianFramesAfterCpu` measures the separation in frames for `cpuFirst` alone.
 
+Check `openingSix` under `callbacks` and `unity` even without presentation
+timings. It gives the inclusive quartiles of the first six intervals summed
+per tick. At 60 Hz, alternating totals of 100 and 116 ms have the same
+median as a steady 108 ms. The quartiles distinguish them. Each clock
+omits windows shorter than six intervals independently. Callbacks start
+with the gap enclosing the tick, which can begin one frame earlier than
+the first Unity interval.
+
 To see whether a delay persists, check `elapsed60Hz`. It compares the
 first two and first six intervals starting at the tick frame. Each row
 includes only windows covering that many intervals on both clocks.

@@ -87,6 +87,26 @@ class FrameWindowsTests(unittest.TestCase):
                               cpuFirst=2, unityFirst=1, medianFramesAfterCpu=2))
         self.assertNotIn("firstOver25", summary([rows[-1]]))
 
+    def test_opening_six_shows_the_spread_hidden_by_a_peak_cutoff(self):
+        # Both clocks total 108 ms at the median. Only Unity shows two clusters.
+        steady = (16, 17, 17, 16, 17, 17)
+        rows = [Window(i, True, (24, *steady[1:], 60), (first, *steady[1:], 60))
+                for i, first in enumerate((16, 16, 32, 32))]
+        rows.append(Window(4, True, (100,) * 5, (100,) * 5))
+        report = summary(rows)
+        self.assertEqual(report["callbacks"]["openingSix"],
+                         dict(count=4, p25Ms=108, medianMs=108, p75Ms=108))
+        self.assertEqual(report["unity"]["openingSix"],
+                         dict(count=4, p25Ms=100, medianMs=108, p75Ms=116))
+        self.assertEqual(report["callbacks"]["over25"], 5)
+
+    def test_opening_six_respects_each_clock_boundary(self):
+        row = Window(1, False, (16,) * 6, (16,) * 5)
+        report = summary([row])
+        self.assertEqual(report["callbacks"]["openingSix"],
+                         dict(count=1, p25Ms=96, medianMs=96, p75Ms=96))
+        self.assertNotIn("openingSix", report["unity"])
+
     def test_elapsed_time_distinguishes_a_persistent_delay_from_catch_up(self):
         steady = (17, 16, 17, 17, 16, 17)
         late = (29, *steady[1:])
