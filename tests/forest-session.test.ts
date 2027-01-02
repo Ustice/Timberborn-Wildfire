@@ -211,6 +211,26 @@ for (const drift of ["original copies", "foreign DLL", "foreign symbols", "chang
   });
 }
 
+test("restore preserves later Documents copies without qualifying a changed probe", () => {
+  const { layout, run } = setup();
+  writeFileSync(join(layout.mod, "wildfire_compute_mac"), "old");
+  writeFileSync(join(run, "probe", "wildfire_compute_mac"), "current");
+  const original = inventory(layout.mod);
+  install(layout, name);
+  writeFileSync(join(layout.mod, "manifest 3.json"), "normal");
+  const bundle = join(layout.mod, "wildfire_compute_mac 10");
+  writeFileSync(bundle, "current");
+  expect(() => restore(layout, name)).toThrow("Another mod");
+
+  writeFileSync(bundle, "old");
+  const observed = inventory(layout.mod);
+  expect(() => requireStaged(layout, name)).toThrow("Trial installation changed");
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(original);
+  expect(inventory(join(run, "probe"))).toBe(observed);
+  expect(() => requireArchivedProbe(run)).toThrow("Archived probe differs");
+});
+
 test("New Game reserves an unused name and archives only the newly created settlement", () => {
   const { layout, run, before } = setup();
   expect(() => install(layout, name, "new")).toThrow();

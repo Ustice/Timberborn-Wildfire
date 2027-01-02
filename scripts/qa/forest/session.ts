@@ -25,7 +25,8 @@ function mirrorsDirectoriesOnly(copy: string, original: string): boolean {
 // installation beside a probe. Only a byte-identical original is eligible.
 // The remaining tree still has to match the entire staged hash.
 function originalCopy(backup: string, relative: string, name: string, siblings: string[], file: string) {
-  const plain = name.replace(/ 2(?=\.[^.]+$|$)/, "");
+  // The suffix can advance even after the previous copy has disappeared.
+  const plain = name.replace(/ (?:[2-9]|[1-9]\d+)(?=\.[^.]+$|$)/, "");
   const numbered = plain !== name && siblings.includes(plain);
   const symbols = relative === "Scripts" && /^Wildfire\.(Core|Timberborn)\.pdb$/.test(name) &&
     siblings.includes(name.replace(/\.pdb$/, ".dll"));
