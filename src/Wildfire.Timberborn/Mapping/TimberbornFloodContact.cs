@@ -8,13 +8,14 @@ namespace Wildfire.Timberborn.Mapping;
 // complete environment, which also carries terrain and contamination.
 internal interface IFuelMoisture
 {
-    IEnumerable<TimberbornInitialLiquidContact> ReadContacts();
+    // With a target map, readers may skip water in cells without owners.
+    IEnumerable<TimberbornInitialLiquidContact> ReadContacts(uint[]? targetIds);
     float SoilMoistureAt(int cell);
 }
 
 public sealed partial class TimberbornInitialEnvironmentCapture : IFuelMoisture
 {
-    IEnumerable<TimberbornInitialLiquidContact> IFuelMoisture.ReadContacts() => ReadContacts();
+    IEnumerable<TimberbornInitialLiquidContact> IFuelMoisture.ReadContacts(uint[]? targetIds) => ReadContacts(targetIds);
     float IFuelMoisture.SoilMoistureAt(int cell) => SoilMoistureAt(cell);
 }
 
@@ -88,7 +89,9 @@ internal sealed class TimberbornFloodContact
     {
         var arrivals = handoff?.Requests.ToDictionary(r => r.CellIndex);
         var passive = MoistureCandidates(environment, simulation, arrivals, dryingSeconds);
-        foreach (var contact in environment.ReadContacts())
+        // A handoff can introduce fuel where the current target map is empty.
+        var targets = arrivals is null ? simulation.TargetIds : null;
+        foreach (var contact in environment.ReadContacts(targets))
         {
             int index = contact.CellIndex;
             byte uptake = FloodContact.Uptake(contact.OverlapDepth);

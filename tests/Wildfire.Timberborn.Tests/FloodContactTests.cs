@@ -8,6 +8,23 @@ public sealed class FloodContactTests
     private static readonly ushort Fuel = PackedCell.Pack(7, 0, 3, 0, 1, 0);
 
     [Fact]
+    public void TargetedContactsKeepColumnOrderAndShallowFilmsAcrossEmptyLayers()
+    {
+        var grid = new FireGrid(3, 2, 5);
+        var field = new TimberbornInitialEnvironmentCapture(grid, [], [], [
+            new(2, 1, 1, 4, 1.5f, 0, 0),
+            new(0, 1, 5, 8, 1, 0, 0),
+            new(1, 0, 0, 5, 3.0625f, .75f, 0)]);
+        var targets = new uint[grid.CellCount];
+        targets[1] = targets[19] = targets[11] = 1;
+
+        Assert.Equal(new TimberbornInitialLiquidContact[] {
+            new(1, 0, 5, 1, .75f), new(19, 0, 5, .0625, .75f), new(11, 1, 4, 1, 0)
+        }, field.ReadContacts(targets));
+        Assert.Equal(new[] { 1, 7, 13, 19, 11, 17 }, field.ReadContacts().Select(c => c.CellIndex));
+    }
+
+    [Fact]
     public void OnlyContactedOwnedFuelGetsWetIncludingElevatedBadwater()
     {
         var capture = new TimberbornInitialEnvironmentCapture(new(1, 1, 6), [], [], [
@@ -184,7 +201,7 @@ public sealed class FloodContactTests
     private sealed record RestrictedReadings(IEnumerable<TimberbornInitialLiquidContact> Contacts,
         Dictionary<int, float> Soil) : IFuelMoisture
     {
-        public IEnumerable<TimberbornInitialLiquidContact> ReadContacts() => Contacts;
+        public IEnumerable<TimberbornInitialLiquidContact> ReadContacts(uint[]? targetIds) => Contacts;
         public float SoilMoistureAt(int cell) => Soil[cell];
     }
 

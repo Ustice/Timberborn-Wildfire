@@ -14,7 +14,7 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
 {
     private sealed record Samples(Dictionary<int, float> Soil, List<TimberbornInitialLiquidContact> Wet) : IFuelMoisture
     {
-        public IEnumerable<TimberbornInitialLiquidContact> ReadContacts() => Wet;
+        public IEnumerable<TimberbornInitialLiquidContact> ReadContacts(uint[]? targetIds) => Wet;
         public float SoilMoistureAt(int cell) => Soil[cell];
     }
 

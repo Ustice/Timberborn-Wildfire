@@ -78,19 +78,23 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     internal bool SameReadings(TimberbornInitialEnvironmentCapture other) => Grid == other.Grid && OwnedDomain == other.OwnedDomain &&
         SameTerrain(other) && SoilSurfaces.SequenceEqual(other.SoilSurfaces) && WaterColumns.SequenceEqual(other.WaterColumns);
 
-    internal IEnumerable<TimberbornInitialLiquidContact> ReadContacts()
+    internal IEnumerable<TimberbornInitialLiquidContact> ReadContacts(uint[]? targetIds = null)
     {
+        var grid = Grid;
+        int layerSize = grid.Width * grid.Height;
         int i = 0;
         while (_water.TryReadWet(ref i, out var column))
         {
-            int end = Math.Min(column.Ceiling, Grid.Depth);
+            int end = Math.Min(column.Ceiling, grid.Depth);
+            if (column.Floor >= end) continue;
+            int cell = grid.ToIndex(column.X, column.Y, column.Floor);
             // Relative heights preserve even shallow films on elevated channels.
-            for (int z = column.Floor; z < end; z++)
+            for (int z = column.Floor; z < end; z++, cell += layerSize)
             {
-                double overlap = Math.Min(1d, (double)column.Depth - (z - column.Floor));
-                if (overlap <= 0) break;
-                yield return new(Grid.ToIndex(column.X, column.Y, z), column.Floor, column.Ceiling,
-                    overlap, column.Contamination);
+                double depth = (double)column.Depth - (z - column.Floor);
+                if (depth <= 0) break;
+                if (targetIds is not null && targetIds[cell] == 0) continue;
+                yield return new(cell, column.Floor, column.Ceiling, Math.Min(1d, depth), column.Contamination);
             }
         }
     }
