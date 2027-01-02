@@ -12,7 +12,8 @@ internal sealed class IncidentMixer
     private volatile bool _finished;
     private volatile int _blocks;
     internal int RenderedBlocks => _blocks;
-    private int _intro, _tick, _crewTick, _tail, _tailLength;
+    private long _tick;
+    private int _intro, _crewTick, _tail, _tailLength;
     private Passage _current = Passage.Silent, _previous = Passage.Silent;
     private ScoreColor _colors;
     private bool _responded;
@@ -108,8 +109,8 @@ internal sealed class IncidentMixer
                 output[p+c] = Math.Clamp(value * end, -1f, 1f);
             }
             _crewTick = _crew > 0 ? (_crewTick + 1) % (_layers.Crew.Length / 2) : 0;
-            // The local pack repeats every 600 s. Keep the playhead bounded.
-            _tick = (_tick + 1) % (600 * Rate);
+            // Each layer loops independently. Resetting the clock would restart the fade-in.
+            _tick++;
             if (relief || _previous == Passage.Relief) _tail++;
             if (relief && _tail >= _tailLength)
             {
@@ -127,6 +128,6 @@ internal sealed class IncidentMixer
     }
 
     private static float Approach(float x, float y, float step) => Math.Clamp(y, x - step, x + step);
-    private static float Loop(float[] data, int tick, int c) => data[(tick % (data.Length / 2)) * 2 + c];
-    private static float Once(float[] data, int tick, int c) => tick < data.Length / 2 ? data[tick * 2 + c] : 0;
+    private static float Loop(float[] data, long tick, int c) => data[(tick % (data.Length / 2)) * 2 + c];
+    private static float Once(float[] data, long tick, int c) => tick < data.Length / 2 ? data[tick * 2 + c] : 0;
 }

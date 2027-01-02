@@ -43,6 +43,22 @@ public sealed class IncidentMixerTests
     }
 
     [Fact]
+    public void AContinuousFireDoesNotFadeInAgainAtTenMinutes()
+    {
+        var mixer = Fixture();
+        mixer.Request(Passage.Spark, ScoreColor.Clear, 0);
+        var bar = new float[Bar * 2];
+        mixer.Render(bar);
+        Assert.Equal(0f, bar[0]);
+        for (int i = 1; i < 600 * ScoreFiles.Rate / Bar; i++) mixer.Render(bar);
+
+        Assert.Equal(.1f, bar[^1]);
+        mixer.Render(bar);
+        Assert.Equal(.1f, bar[0]);
+        Assert.Equal(.1f, bar[1]);
+    }
+
+    [Fact]
     public void ResponseEndsWithAnExhaleAndTaintedAshExtendsTheEnding()
     {
         var mixer = Fixture();
