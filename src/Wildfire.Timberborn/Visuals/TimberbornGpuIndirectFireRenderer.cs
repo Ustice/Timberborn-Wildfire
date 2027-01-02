@@ -180,7 +180,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     }
 
     private KindlingPlume? _kindling;
-    internal void DrawKindling(KindlingCue[] cues, int maxLevel)
+    internal void DrawKindling(KindlingPresentation cues, int maxLevel)
     {
         if (!_initialized) return;
         float scale = _appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale;

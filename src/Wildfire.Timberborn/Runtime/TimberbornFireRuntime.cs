@@ -186,7 +186,7 @@ public sealed partial class TimberbornFireRuntime :
     // A view preference for the current settlement session only.
     internal bool FadeFireEffects { get; set; }
 
-    internal KindlingCue[] Kindling { get; set; } = Array.Empty<KindlingCue>();
+    internal KindlingPresentation Kindling { get; } = new();
 
     public void UpdateSingleton()
     {
@@ -204,8 +204,11 @@ public sealed partial class TimberbornFireRuntime :
 
         if (_dispatcher is null || _ownedSession is not null)
         {
-            if (Kindling.Length > 0 && _gpuIndirectRenderer is { } renderer)
-                renderer.DrawKindling(Kindling, _levels.MaxVisibleLevel);
+            if (Kindling.Visible)
+            {
+                _gpuIndirectRenderer?.DrawKindling(Kindling, _levels.MaxVisibleLevel);
+                Kindling.Advance(Math.Min(Time.deltaTime, .1f));
+            }
             _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
             if (_ownedSession is { } session) session.Simulator.PrepareBaseline(session.Registry);
             return;

@@ -66,7 +66,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     public void Unload()
     {
-        _runtime.Kindling = Array.Empty<KindlingCue>();
+        _runtime.Kindling.Clear();
         _submittedSmoke = Array.Empty<KindlingCue>();
         _runtime.PreparingFireTick -= Prepare;
         _runtime.CompletedFireTick -= Complete;
@@ -211,9 +211,9 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     private void Complete(GpuFireStepResult step)
     {
-        _runtime.Kindling = _submittedSmoke;
-        _submittedSmoke = Array.Empty<KindlingCue>();
         var submitted = _orders.Complete();
+        _runtime.Kindling.Commit(_submittedSmoke, submitted, step.Deltas);
+        _submittedSmoke = Array.Empty<KindlingCue>();
         if (submitted.Length == 0) return;
         // Timberborn reuses one notification label. Sending a count here
         // would replace the fire warning and remove its click target.
