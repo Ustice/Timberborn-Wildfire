@@ -69,10 +69,13 @@ const gateCheckpoint = new Map([
 const crewCheckpoint = staffed && control ? Bun.env.WILDFIRE_CREW_STEP : undefined;
 if (staffed && control && (!["pond", "last"].includes(staffed) || !["5", "6", "7", "8", "9", "10"].includes(crewCheckpoint ?? "")))
   throw new Error("Use WILDFIRE_CREW_STEP from 5 through 10 to restart a pond delivery");
-const rollWind = Bun.env.WILDFIRE_ROLL_WIND === "1";
+const rollWind = Bun.env.WILDFIRE_ROLL_WIND;
+if (rollWind !== undefined && rollWind !== "1" && rollWind !== "step-2")
+  throw new Error("Use WILDFIRE_ROLL_WIND=1 at confirmation or step-2 during kindling");
 if (rollWind && (!control || !fixed || staffed || gate || release || polluted))
   throw new Error("Roll wind only on a fixed four-pine restart without other changes");
-const checkpoint = crewCheckpoint ? "crew-" + crewCheckpoint : continuing ? gateCheckpoint : "queued";
+const restart = rollWind === "step-2" ? rollWind : "queued";
+const checkpoint = crewCheckpoint ? "crew-" + crewCheckpoint : continuing ? gateCheckpoint : restart;
 const source = control ? join(control, checkpoint + ".timber") : original;
 mkdirSync(path);
 console.log("Trial", path);
@@ -95,7 +98,7 @@ if (rollWind) {
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "pending_wind.py"), source, copy],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Could not advance the wind schedule");
-  writeFileSync(join(path, "roll-wind"), "1");
+  writeFileSync(join(path, "roll-wind"), rollWind);
 } else if (fixed && !control) steady("create", copy);
 else {
   copyFileSync(source, copy);

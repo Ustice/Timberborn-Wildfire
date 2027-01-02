@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from zipfile import ZipFile
 
-from pending_wind import change, reviewed
+from pending_wind import change, check_reload, reviewed
 
 
 class PendingWindTests(TestCase):
@@ -59,3 +59,21 @@ class PendingWindTests(TestCase):
                 self.assertEqual(archive.read("extra"), b"unchanged")
             with self.assertRaisesRegex(ValueError, "held native wind"):
                 change(output, source)
+
+    def test_mid_smoke_reload_keeps_the_original_fire_clock_and_wisp(self):
+        wind = dict(WindDirection={"X": 1, "Y": 0}, WindStrength=0.4, NextWindChangeTime=7)
+        site = "pine/21023/1/0/0.4"
+        anchor = SimpleNamespace(tick=1887, native_tick=4496, phase=2_000_000,
+                                 order=site + "/5", wind=wind, trees={21023: "pine"})
+        before = SimpleNamespace(tick=1889, native_tick=4499, phase=0, order=site + "/3",
+                                 wind=wind, trees=anchor.trees, cells=(8,), transport=(8,), smoke=1, burning=set())
+        paused = dict(vars(before), wind=dict(wind, NextWindChangeTime=0))
+        check_reload(anchor, before, SimpleNamespace(**paused), mid_smoke=True)
+        for key, wrong in dict(tick=1888, native_tick=4498, phase=2_000_000, order=site + "/5",
+                               wind=wind, trees={21023: "other"}, cells=(7,), transport=(0,)).items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                check_reload(anchor, before, SimpleNamespace(**{**paused, key: wrong}), mid_smoke=True)
+        for corrupt in [dict(order=site + "/4"), dict(smoke=0), dict(phase=1)]:
+            changed = SimpleNamespace(**{**vars(before), **corrupt})
+            with self.subTest(source=corrupt), self.assertRaises(ValueError):
+                check_reload(anchor, changed, SimpleNamespace(**{**paused, **corrupt}), mid_smoke=True)

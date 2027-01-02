@@ -40,13 +40,17 @@ WILDFIRE_FIXED_BURN=1 bun scripts/qa/burn/play.ts allow
 WILDFIRE_FIXED_BURN=1 bun scripts/qa/burn/play.ts corner
 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 WILDFIRE_ROLL_WIND=1 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
+WILDFIRE_ROLL_WIND=step-2 bun scripts/qa/burn/play.ts resume QA-Wildfire-…
 ```
 
 Supply the trial ID from the completed allow run for resume. Without the
 environment variable, allow and corner use ordinary weather and staffing.
-Use the same parent for both restarts. The second restart changes only the
-time of the next wind change in a fresh copy. Timberborn chooses the new
-wind. Check the warning in the first frame and the saved order before and
+Use the same parent for all three restarts. The wind trials change only
+the next wind change time in a fresh copy, either at confirmation or
+after two smoke steps. Timberborn chooses the new wind. A changed
+direction should cancel the order on the first step after loading. The
+existing wisp can drift, but must clear without igniting the pine.
+Check the warning in the first frame and the saved order before and
 after the first step. Orders saved before the smoke lead-in keep their
 original timing. Two-field orders lack wind data. Five-field orders check
 the reviewed wind before striking the spark.

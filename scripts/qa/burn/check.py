@@ -143,12 +143,12 @@ def audit(folder, control=None):
     duration = 180 if release == 160 else 120
     require(f"BURN finished step={duration}" in log, "Incomplete run")
     queued = Snapshot(folder / "queued.timber")
-    require(queued.tick == 1887 and not queued.burning and queued.order, "Wrong pending order")
-    reviewed(queued, root)
     if (folder / "roll-wind").exists():
         require(mode == "resume" and control, "Expected a cold restart")
         return check_shift(folder, control, queued, Snapshot(folder / "first.timber"),
                            Snapshot(folder / "after.timber"), log)
+    require(queued.tick == 1887 and not queued.burning and queued.order, "Wrong pending order")
+    reviewed(queued, root)
     require(queued.fuel(root) == (8, 8, 8), "Unexpected starting pine")
     if mode == "resume":
         require(control and (folder / "copy" / (folder.name + ".timber")).read_bytes() ==
