@@ -38,6 +38,27 @@ def owned_field(lines, size):
     return raw, tick, seed
 
 
+def is_alive(character):
+    require(type(character.get("Alive")) is bool, "Missing resident life state")
+    return character["Alive"]
+
+
+def read_beavers(entities):
+    # Timberborn keeps the dead in the registry until removal. Historical
+    # exposure probes sampled that whole list, even after the population fell.
+    residents = []
+    living = Counter()
+    for entity in entities:
+        template = entity["Template"]
+        if template not in ("BeaverAdult", "BeaverChild"):
+            continue
+        character = entity["Components"].get("Character", {})
+        residents.append(character)
+        if is_alive(character):
+            living[template] += 1
+    return (living["BeaverAdult"], living["BeaverChild"]), residents
+
+
 class Reading:
     def __init__(self, file, size=50):
         self.path = file
@@ -59,10 +80,7 @@ class Reading:
         cycle = state["GameCycleService"]
         self.date = (cycle["Cycle"], cycle["CycleDay"])
         entities = world["Entities"]
-        counts = Counter(entity["Template"] for entity in entities)
-        self.beavers = (counts["BeaverAdult"], counts["BeaverChild"])
-        self.residents = [e["Components"].get("Character", {})
-                          for e in entities if e["Template"] in ("BeaverAdult", "BeaverChild")]
+        self.beavers, self.residents = read_beavers(entities)
         stores = Counter()
         for entity in entities:
             for key, inventory in entity["Components"].items():

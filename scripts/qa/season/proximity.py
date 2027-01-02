@@ -4,7 +4,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from check import Reading, check_archive, require, tick_samples
+from check import Reading, check_archive, is_alive, require, tick_samples
 from exposure_counts import EXPOSURE_EVENT, complete_exposure
 
 
@@ -32,10 +32,8 @@ def positions(residents, row):
     living_only = row.get("living_only", "false")
     require(living_only in ("true", "false"), "Invalid resident selection")
     for resident in residents:
-        if living_only == "true":
-            require(type(resident.get("Alive")) is bool, "Missing resident life state")
-            if not resident["Alive"]:
-                continue
+        if living_only == "true" and not is_alive(resident):
+            continue
         yield resident.get("Position")
 
 

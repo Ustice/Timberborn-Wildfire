@@ -453,6 +453,10 @@ The player omits per-step log messages. The private season observer subscribes t
 
 Run `bun scripts/qa/season/play.ts midgame` to watch the end of the temperate season and the first badtide day in a 128 × 128 colony. This requires a second pinned private input. The check records the weather flag, fire clock, water, population and actual ignition opportunity. A badtide must keep the ordinary roll probability.
 
+Population counts living adults and children. A save can still contain dead
+beavers awaiting removal. Only historical exposure traces that sampled the
+whole registry include their positions.
+
 Use `python3 -B scripts/qa/season/midgame.py NEW_FOLDER --compare OLD_FOLDER` for aligned saved fields and timings. When packed cells differ, the comparison also lists up to eight affected owner locations and the native blocks present at the same base coordinates in each save. A cut remnant can still exist after its fire ownership ends. This is diagnostic context only. A cell can appear at two locations if its owner moved, and changes without an identifiable owner have no location in that list.
 
 Before launching either trial on Experimental, set
