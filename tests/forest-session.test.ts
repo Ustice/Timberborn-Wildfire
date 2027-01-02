@@ -265,7 +265,7 @@ test("the restore journal remembers a public trial without touching Experimental
   expect(readFileSync(join(layout.saves, name, "player"), "utf8")).toBe("keep");
 });
 
-test("only empty mirror trees can be moved aside before the game starts", async () => {
+test("empty mirror trees can be moved aside before the game starts", async () => {
   const { layout, run, before } = setup();
   mkdirSync(join(run, "probe", "Buildings", "FireResponse", "Inner"), { recursive: true });
   install(layout, name);
@@ -302,7 +302,7 @@ test("recorder stages nested empty folders so Documents mirrors can be preserved
   requireArchivedProbe(run);
 });
 
-test("preflight leaves every directory in place on unrelated drift or mirrored file content", async () => {
+test("preflight leaves every directory in place on unrelated drift or unverified file content", async () => {
   for (const drift of ["changed manifest", "extra file", "different tree"]) {
     const { layout, run } = setup();
     mkdirSync(join(run, "probe", "Scripts"));
@@ -341,4 +341,75 @@ test("wait for Documents to settle without moving any unverified files", async (
   restore(layout, name);
   expect(inventory(layout.mod)).toBe(before);
   requireArchivedProbe(run);
+});
+
+test("prelaunch preserves only proven original copies and checks the whole probe again", async () => {
+  const { layout, run } = setup();
+  for (const folder of [layout.mod, join(run, "probe")]) {
+    mkdirSync(join(folder, "Music"));
+    writeFileSync(join(folder, "Music", "bank.wav"), folder === layout.mod ? "old" : "new");
+  }
+  const before = inventory(layout.mod);
+  install(layout, name);
+  const copy = join(layout.mod, "Music", "bank 3.wav");
+  writeFileSync(copy, "old");
+  const extra = join(layout.mod, "Music 2");
+  mkdirSync(extra);
+  writeFileSync(join(extra, "bank.wav"), "foreign");
+  await expect(preservePrelaunchMirrors(layout, name, async () => {})).rejects.toThrow("installation changed");
+  expect(existsSync(copy)).toBe(true);
+  writeFileSync(join(extra, "bank.wav"), "old");
+  writeFileSync(copy, "new");
+  await expect(preservePrelaunchMirrors(layout, name, async () => {})).rejects.toThrow("installation changed");
+  expect(existsSync(extra)).toBe(true);
+  writeFileSync(copy, "old");
+  expect(await preservePrelaunchMirrors(layout, name, async () => {})).toBe(true);
+  const archive = join(run, "sync-before-launch");
+  expect(readFileSync(join(archive, "Music 2", "bank.wav"), "utf8")).toBe("old");
+  expect(readFileSync(join(archive, "Music", "bank 3.wav"), "utf8")).toBe("old");
+  requireStaged(layout, name);
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  requireArchivedProbe(run);
+});
+
+test("a busy installer cannot supply the next trial's original inventory", () => {
+  const { layout, run, before } = setup();
+  mkdirSync(layout.lock);
+  writeFileSync(join(layout.lock, "lock.json"), "other trial");
+  expect(() => install(layout, name)).toThrow(/busy/);
+  expect(existsSync(join(run, "lock.json"))).toBe(false);
+  expect(readFileSync(join(layout.lock, "lock.json"), "utf8")).toBe("other trial");
+  expect(inventory(layout.mod)).toBe(before);
+});
+
+test("a copy that changes before quarantine stays in place", async () => {
+  const { layout } = setup();
+  install(layout, name);
+  const file = join(layout.mod, "manifest 2.json");
+  writeFileSync(file, "normal");
+  const during = { ...layout, requireClosed() { writeFileSync(file, "different"); } };
+  await expect(preservePrelaunchMirrors(during, name, async () => {})).rejects.toThrow("copy changed");
+  expect(readFileSync(file, "utf8")).toBe("different");
+});
+
+test("an install changed while taking the lock stays untouched", () => {
+  const { layout, run } = setup();
+  const file = join(layout.mod, "manifest.json");
+  const changed = { ...layout, requireClosed() { writeFileSync(file, "replacement"); } };
+  expect(() => install(changed, name)).toThrow("Installation changed");
+  expect(readFileSync(file, "utf8")).toBe("replacement");
+  expect(existsSync(join(run, "original"))).toBe(false);
+  expect(existsSync(join(run, "copy", name + ".timber"))).toBe(true);
+  expect(existsSync(layout.lock)).toBe(false);
+});
+
+test("a changed backup invalidates the prelaunch copy check", async () => {
+  const { layout, run } = setup();
+  install(layout, name);
+  const copy = join(layout.mod, "manifest 2.json");
+  writeFileSync(copy, "normal");
+  const during = { ...layout, requireClosed() { writeFileSync(join(run, "original", "extra"), "unexpected"); } };
+  await expect(preservePrelaunchMirrors(during, name, async () => {})).rejects.toThrow("ownership");
+  expect(existsSync(copy)).toBe(true);
 });

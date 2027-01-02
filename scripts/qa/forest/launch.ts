@@ -62,7 +62,7 @@ export async function launch(name: string, instructions: string, options: Launch
       requireIdle();
     };
     if (await preservePrelaunchMirrors(layout, name, waitWhileIdle)) {
-      console.warn("Archived empty Documents mirrors before launch. Rechecking the full installation.");
+      console.warn("Archived verified Documents copies before launch. Rechecking the full installation.");
       await waitWhileIdle();
     }
     requireStaged(layout, name);

@@ -35,13 +35,22 @@ function originalCopy(backup: string, relative: string, name: string, siblings: 
   return lstatSync(previous, { throwIfNoEntry: false })?.isFile() && checksum(file) === checksum(previous);
 }
 
-class PendingMirror extends Error {}
+type SyncCheck = { backup: string; mirrors?: string[] };
+type TreeMode = SyncCheck | { recorded: Map<string, string> };
 
-type TreeMode = { backup: string } | { emptyMirrors: string[] } | { recorded: Map<string, string> };
+// Use the same evidence for prelaunch and recovery. Never discount
+// these entries in an active game or a completed trial's inventory.
+function verifiedMirror(sync: SyncCheck, relative: string, name: string, siblings: string[], path: string) {
+  const entry = lstatSync(path);
+  if (entry.isFile()) return originalCopy(sync.backup, relative, name, siblings, path);
+  if (!entry.isDirectory() || !name.endsWith(" 2") || !siblings.includes(name.slice(0, -2))) return false;
+  if (mirrorsDirectoriesOnly(path, path.slice(0, -2))) return true;
+  const original = join(sync.backup, relative, name.slice(0, -2));
+  return lstatSync(original, { throwIfNoEntry: false })?.isDirectory() && inventory(path) === inventory(original);
+}
 
 function digestTree(folder: string, mode?: TreeMode) {
-  const backup = mode && "backup" in mode ? mode.backup : undefined;
-  const emptyMirrors = mode && "emptyMirrors" in mode ? mode.emptyMirrors : undefined;
+  const sync = mode && "backup" in mode ? mode : undefined;
   const recorded = mode && "recorded" in mode ? mode.recorded : undefined;
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
@@ -63,20 +72,11 @@ function digestTree(folder: string, mode?: TreeMode) {
         continue;
       }
       const path = join(folder, key);
-      const entry = lstatSync(path);
-      if (backup && entry.isFile() && originalCopy(backup, relative, name, names, path)) continue;
-      if ((backup || emptyMirrors) && entry.isDirectory() && name.endsWith(" 2") && names.includes(name.slice(0, -2))) {
-        if (mirrorsDirectoriesOnly(path, path.slice(0, -2))) {
-          emptyMirrors?.push(key);
-          continue;
-        }
-        if (!backup) throw new PendingMirror();
-        // Documents can resurrect a complete directory of the old installation.
-        // Compare exact relative paths and bytes, with no nested exceptions.
-        const original = join(backup, relative, name.slice(0, -2));
-        if (lstatSync(original, { throwIfNoEntry: false })?.isDirectory() &&
-            inventory(path) === inventory(original)) continue;
+      if (sync && verifiedMirror(sync, relative, name, names, path)) {
+        sync.mirrors?.push(key);
+        continue;
       }
+      const entry = lstatSync(path);
       digest.update(key + "\0");
       if (entry.isFile()) digest.update(checksum(path));
       else if (entry.isDirectory()) visit(key);
@@ -126,6 +126,9 @@ export type TrialStart = "copy" | "new";
 
 export function install(layout: Layout, name: string, start: TrialStart = "copy", branch?: Branch) {
   const p = locations(layout, name, branch);
+  // Staging a probe can take longer than another launcher needs to start.
+  // Avoid recording that temporary install as the player's original.
+  if (existsSync(layout.lock)) throw new Error("Timberborn QA is busy");
   const journal = {
     task: "forest-drill", pid: process.pid, name, branch,
     original: inventory(layout.mod), staged: inventory(p.stage),
@@ -141,6 +144,8 @@ export function install(layout: Layout, name: string, start: TrialStart = "copy"
   // mkdir, unlike rename, cannot replace somebody else's empty lock.
   mkdirSync(layout.lock);
   try {
+    if (inventory(layout.mod) !== journal.original) throw new Error("Installation changed while acquiring the QA lock");
+    layout.requireClosed();
     move(prepared, p.record);
     if (start === "copy") move(p.copy, p.settlement);
     move(layout.mod, p.backup);
@@ -153,27 +158,31 @@ export function install(layout: Layout, name: string, start: TrialStart = "copy"
   }
 }
 
-// A synchronized Documents folder can temporarily differ from the
-// staged package before settling to just empty numbered directories.
-// Wait only before launch. Never retry a partial move or accept drift.
-function preflight(layout: Layout, name: string) {
+function ownedBackup(layout: Layout, name: string) {
   const p = locations(layout, name);
   const journal = readJournal(p.record, name);
   if (journal.pid !== process.pid || inventory(p.backup) !== journal.original)
     throw new Error("Cannot verify ownership of the staged trial");
+  return { p, journal };
+}
+
+// Wait for Documents to finish copying the previous installation.
+// Only a complete match of the remaining probe permits any moves.
+// Wait only before launch. Never retry a partial move or accept drift.
+function preflight(layout: Layout, name: string) {
+  const { p, journal } = ownedBackup(layout, name);
   const mirrors: string[] = [];
   try {
     if (inventory(layout.mod) === journal.staged) return mirrors;
-    if (digestTree(layout.mod, { emptyMirrors: mirrors }) === journal.staged && mirrors.length) return mirrors;
+    if (digestTree(layout.mod, { backup: p.backup, mirrors }) === journal.staged && mirrors.length) return mirrors;
   } catch (error) {
     // A file can disappear between readdir and lstat during synchronization.
-    if (!(error instanceof PendingMirror || (error instanceof Error && "code" in error && error.code === "ENOENT"))) throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
   }
   return null;
 }
 
 export async function preservePrelaunchMirrors(layout: Layout, name: string, waitWhileIdle: () => Promise<void>) {
-  const p = locations(layout, name);
   let mirrors = preflight(layout, name);
   for (let retry = 0; !mirrors && retry < 6; retry++) {
     await waitWhileIdle();
@@ -182,14 +191,16 @@ export async function preservePrelaunchMirrors(layout: Layout, name: string, wai
   if (!mirrors) throw new Error("Trial installation changed before launch");
   if (!mirrors.length) return false;
   layout.requireClosed();
+  const { p } = ownedBackup(layout, name);
   const archive = join(p.dir, "sync-before-launch");
   mkdirSync(archive);
   for (const key of mirrors) {
     const destination = join(archive, key);
     mkdirSync(dirname(destination), { recursive: true });
     const source = join(layout.mod, key);
-    if (!mirrorsDirectoriesOnly(source, source.slice(0, -2)))
-      throw new Error("Numbered directory changed during preflight");
+    const siblings = readdirSync(dirname(source));
+    if (!verifiedMirror({ backup: p.backup }, dirname(key), basename(key), siblings, source))
+      throw new Error("Synchronized copy changed during preflight");
     move(source, destination);
   }
   requireStaged(layout, name);

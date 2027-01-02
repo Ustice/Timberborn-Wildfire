@@ -20,10 +20,12 @@ Timberborn and Unity are confirmed closed. [Recovery](#recovery-and-evidence)
 can return the original mod even when free space is below the launch threshold.
 
 After staging, the Mac launcher waits 12 seconds for Documents sync.
-While Timberborn is closed it can move empty numbered directory mirrors
-to `sync-before-launch` in the private trial folder. It first verifies
-the original backup, the lock owner and every other staged entry. Any
-file inside a mirror or unrelated change stops the launch. The full
+While Timberborn is closed it can move verified sync copies into the
+private trial's `sync-before-launch` folder. Empty directory mirrors must
+match staged directories. Numbered files, complete directory copies and
+restored Wildfire symbols must match the original backup byte for byte.
+The launcher checks lock ownership, the backup and the rest of the staged
+tree before moving anything. Unrecognized changes stop the launch. The full
 inventory must match again before launch, at shutdown and in the archive.
 Changes after launch still invalidate the trial.
 
