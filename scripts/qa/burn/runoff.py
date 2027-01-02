@@ -51,18 +51,23 @@ def check_runoff(folder, log, profile, start, first, middle, end):
     # The smaller plume lands short of the river. A separate late
     # release brings water to the ash to exercise actual pollution.
     if not legacy:
-        if delayed and not profile and not (folder / "release").exists():
-            if start.order.endswith("/5"):
-                plume, settled = (85, 63, 0), (8, 67, 0)
-            else:
-                plume, settled = (66, 67, 0), (0, 64, 0)
+        dry = not (folder / "release").exists()
+        if dry and start.order.endswith("/5") and profile in ("", "whole"):
+            # The synthetic crown grades fall to zero between steps 25 and 45.
+            # Check the tainted portion separately from the total plume.
+            plume = (85, 63, 49 if whole else 0)
+            settled = (8, 67, 63 if whole else 0)
+            if (middle.tainted_smoke, end.tainted_smoke) != (16 if whole else 0, 0):
+                raise ValueError("Unexpected contaminated smoke during the five-step burn")
+        elif dry and not profile and start.order.endswith("/smoke"):
+            plume, settled = (66, 67, 0), (0, 64, 0)
         elif (folder / "tree-layers").exists():
             # One pine is at 21% growth. With two fewer upper layers,
             # the last isolated flame burns longer and leaves smoke at 120.
             tainted = {"": 0, "roots": 23, "whole": 43}[profile]
             plume = (52, 43, tainted)
             settled = (3, 43, tainted)
-            if (folder / "release").exists():
+            if not dry:
                 settled = (0, 41, 41 if whole else 0)
         else:
             plume = (84, 52, {"": 0, "roots": 25, "whole": 52}[profile])
@@ -73,7 +78,7 @@ def check_runoff(folder, log, profile, start, first, middle, end):
             raise ValueError("Unexpected residual smoke or settled ash")
         if middle.water_peak or end.water_peak:
             raise ValueError("Unexpected pollution before water reaches the grove")
-        if not (folder / "release").exists():
+        if dry:
             check_receipt(log, 0, 0)
         return
     if (middle.water_peak > .001) != whole or end.water_peak > .001:

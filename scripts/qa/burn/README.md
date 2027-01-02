@@ -139,6 +139,16 @@ It reads both native layers. A positive water dose measures clean volume
 converted at the instant of contact. Water keeps moving between snapshots.
 A peak is the highest saved concentration in this region at one checkpoint.
 
+### Five-step ignition, dry grove
+
+On the same steady wind, clean and whole-tree trials both produce 85 smoke
+and 63 ash at step 58, then eight smoke and 67 ash at step 120. The whole-tree
+trial starts with a contaminated wisp. At step 58, 16 smoke and 49 ash units
+carry contamination. By step 120 the residual smoke is clean and 63 ash
+units are contaminated. The synthetic grades are temporary. Between steps
+25 and 45 the saved upper pine grades fell from seven to zero. Both trials
+kept western water clean. These checks precede any deliberate water release.
+
 ### Growth-aware grove on Experimental, December 16
 
 The dry grove loses 80 units of wood. At step 58 the field holds 52 smoke

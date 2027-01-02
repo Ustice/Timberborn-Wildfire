@@ -1,7 +1,9 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from runoff import check_rinse, check_receipt
+from runoff import check_rinse, check_receipt, check_runoff
 
 
 DRY = ("BURN water step=100 automatic_washout=registered attempts=101 "
@@ -12,6 +14,35 @@ WARNING = ("wildfire_timberborn_player_fire_alert_focus_ready cell_index=21022\n
 
 
 class RunoffTests(unittest.TestCase):
+    def test_delayed_pine_keeps_smoke_and_ash_quantities_separate_from_pollution(self):
+        def sample(tick, smoke, ash, contaminated_smoke=0, contaminated_ash=0):
+            return SimpleNamespace(tick=tick, smoke=smoke, tainted_smoke=contaminated_smoke,
+                                   ash=lambda: ash, tainted_ash=contaminated_ash, water_peak=0,
+                                   soil=bool(ash and contaminated_ash))
+
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            shader = folder / "probe/ComputeShaders/wildfire_compute_mac"
+            shader.parent.mkdir(parents=True)
+            shader.write_bytes(b"current")
+            (folder / "tree-layers").touch()
+            log = "BURN automatic_washout=registered attempts=121 prepared=0 removed=0 taint_volume=0"
+            start = sample(1887, 0, 0)
+            start.order = "pine/21023/1/0/0.4/5"
+            for profile, wisp, air, deposit, residual in [("", 0, 0, 0, 0), ("whole", 1, 16, 49, 63)]:
+                first = sample(1893, 1, 0, wisp)
+                first.cells = {21023: 0x9328}
+                middle = sample(1945, 85, 63, air, deposit)
+                end = sample(2007, 8, 67, 0, residual)
+                check_runoff(folder, log, profile, start, first, middle, end)
+                for point, attr in [(first, "tainted_smoke"), (middle, "tainted_smoke"), (middle, "tainted_ash"),
+                                    (end, "tainted_smoke"), (end, "tainted_ash")]:
+                    before = getattr(point, attr)
+                    setattr(point, attr, 0 if before else 1)
+                    with self.subTest(profile=profile, tick=point.tick, attr=attr), self.assertRaises(ValueError):
+                        check_runoff(folder, log, profile, start, first, middle, end)
+                    setattr(point, attr, before)
+
     def test_shallow_column_allows_saturation_but_not_missing_or_excess_dose(self):
         check_receipt(WARNING + FINAL + "0.075", 4, 4, shallow=True)
         for dose in ("0", "nan", ".081"):
