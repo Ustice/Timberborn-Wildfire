@@ -47,6 +47,7 @@ The [documentation index](docs/INDEX.md) includes the original [simulation speci
 ## Project layout
 
 - `src/Wildfire.Core/`: packed cells, field formats, parameters, fixtures, and simulator contracts.
+- [Counterpoint](src/Ustice.Counterpoint/README.md) is the standalone adaptive music engine.
 - `src/Wildfire.Cli/`: seeded scenario preview and fixture export.
 - `src/Wildfire.Unity/`: compute abstractions, shaders, and the Unity batchmode harness.
 - `src/Wildfire.Timberborn/`: native compute binding, runtime, gameplay, visuals, persistence, and QA bridge.
@@ -67,7 +68,7 @@ bun run test:scripts
 dotnet run --project src/Wildfire.Cli -- --scenario=single-ignition --layer=0
 ```
 
-The portable suite runs the checked-in Core, CLI, and compute-contract tests without Timberborn. Shader tests are reported as skipped unless explicitly enabled. The full `dotnet test Wildfire.slnx` suite additionally requires compatible installed Timberborn managed assemblies. Shader execution needs a licensed Unity Editor and compute-capable graphics. See the [validation runbook](docs/TEST_PLAN.md) for commands and the limits of each check.
+The portable suite runs the checked-in Core, CLI, Counterpoint and compute-contract tests without Timberborn. Shader tests are reported as skipped unless explicitly enabled. The full `dotnet test Wildfire.slnx` suite additionally requires compatible installed Timberborn managed assemblies. Shader execution needs a licensed Unity Editor and compute-capable graphics. See the [validation runbook](docs/TEST_PLAN.md) for commands and the limits of each check.
 
 ## License and credits
 

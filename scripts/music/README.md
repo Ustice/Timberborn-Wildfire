@@ -2,6 +2,10 @@
 
 [Adaptive music findings, timing measurements and integration plan](ADAPTIVE-MUSIC.md)
 
+## Reuse the playback engine
+
+[Counterpoint](../../src/Ustice.Counterpoint/README.md) is the standalone MIT-licensed .NET library behind the layered player. Its preview package includes the mixer and stereo WAV reader. The [Wildfire adapter](../../src/Wildfire.Timberborn/Audio/IncidentMixer.cs) shows how to map gameplay to sections, layer levels and endings. The authoring kit below is separate.
+
 ## Sharing and remixing
 
 The original score, musical arrangements and recordings are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [license scope and attribution](../../NOTICE.md#music-license). Copy this credit and add what you changed when sharing a remix.
@@ -38,7 +42,7 @@ For a local swap, replace the installed `Music` directory beside `manifest.json`
 - `wardens.wav` fades in for Warden operations or bucket deliveries and includes the wordless calls. A crew that joined the music earns `exhale.wav` at containment. A new flare can interrupt the ending.
 - `bank.wav` sits underneath ordinary weather. `dry.wav` colors drought. A badtide brings in a little of `taint.wav`. A settlement with tainted ash soil candidates gets the full layer and a 15-second ending instead of 7.5 seconds. This is a settlement-wide proxy for contamination.
 - `entry.wav` starts the layered pack. The native player keeps running while its level falls. `cues.tsv` provides optional track name, frame count, frame position and direction (relative to the native piece). Close matches guide fade duration. Unknown tracks and gaps use timed fades. Building and crisis requests use a faster handoff. Nothing seeks or replaces a native clip.
-- The pack occupies about 74 MiB on disk and 148 MiB decoded. `FireMusic` loads it on a worker. `IncidentMixer` reads a single published command and renders the stereo stream on Unity’s audio thread. The game update reads existing counts, response flags and weather. There is no extra grid scan or GPU readback for music.
+- The pack occupies about 74 MiB on disk and 148 MiB decoded. `FireMusic` loads it on a worker. `IncidentMixer` publishes section and layer requests. Counterpoint reads them at musical boundaries and renders stereo on Unity’s audio thread. The game update reads existing counts, response flags and weather. There is no extra grid scan or GPU readback for music.
 
 ## Earlier five-file arrangement
 
