@@ -1,8 +1,24 @@
-# Wildfire music prototype
+# Wildfire music
 
 [Adaptive music findings, timing measurements and integration plan](ADAPTIVE-MUSIC.md)
 
-## Embers on the Wind
+## Embers on the Wind in Timberborn
+
+Build the optional local pack from the original Crown-Fire sessions with Python and NumPy. Use a fresh output directory to keep retired cues out of the game.
+
+```sh
+python3 scripts/music/pack.py /path/to/Crown-Fire artifacts/score/Music
+```
+
+Copy the resulting `Music` directory beside the mod’s `manifest.json` while Timberborn is closed. Remove it to revert to ordinary music. No REAPER process or plug-in is needed at runtime. The pack contains original recordings and a table of timing marks. The game plays its own soundtrack.
+
+- The four fire passages last 60 seconds each. After a short entrance they share one continuous clock. The mixer checks requests at 1.25-second bar boundaries and crossfades for half a bar. Time acceleration does not change the tempo.
+- `wardens.wav` fades in for Warden operations or bucket deliveries and includes the wordless calls. A crew that joined the music earns `exhale.wav` at containment. A new flare can interrupt the ending.
+- `bank.wav` sits underneath ordinary weather. `dry.wav` colors drought. A badtide brings in a little of `taint.wav`. A settlement with tainted ash soil candidates gets the full layer and a 15-second ending instead of 7.5 seconds. This is a settlement-wide proxy for contamination.
+- `entry.wav` starts the layered pack. The native player keeps running while its level falls. `cues.tsv` provides optional track name, frame count, frame position and direction (relative to the native piece). Close matches guide fade duration. Unknown tracks and gaps use timed fades. Building and crisis requests use a faster handoff. Nothing seeks or replaces a native clip.
+- The pack occupies about 74 MiB on disk and 148 MiB decoded. `FireMusic` loads it on a worker. `IncidentMixer` reads a single published command and renders the stereo stream on Unity’s audio thread. The game update reads existing counts, response flags and weather. There is no extra grid scan or GPU readback for music.
+
+## Earlier five-file arrangement
 
 The long arrangement uses a five-file pack. The four active loops are 50 seconds each, with a 40-second one-shot ending. Each loop is 40 bars in 6/8 at 96 dotted-quarter beats per minute. Keep the complete PCM files intact, including the overlap at each wrap. The full four-minute listening mix is separate from the pack.
 
@@ -24,7 +40,7 @@ These are original Sound sketches. We matched playback levels and faded the tail
 
 ## Local game prototype
 
-The score is opt-in. This branch expects a `Music` folder inside a disposable Wildfire mod package. No audio ships with the code. Keep the active playtest install unchanged.
+The score is opt-in. Audio stays outside source control. Omit `entry.wav` to use the earlier player.
 
 | File | Format |
 | --- | --- |
@@ -39,4 +55,4 @@ The prototype follows the existing settlement-wide burning fuel count, independe
 
 ## Verification
 
-Run `dotnet test tests/Wildfire.Timberborn.Tests` against the installed managed assemblies. The tests cover file format, sample-accurate repeats, callback boundaries, changing requests, escalation, cooldown, containment, re-ignition and native level restoration. Live playback still needs a reserved QA session. Check music volume and mute, a weather change during a fire, pause and resume, a saved active fire, containment and unloading. Confirm native music returns and no extra voices remain. Use a copied save and the shared QA lock.
+Run `dotnet test tests/Wildfire.Timberborn.Tests` against the installed managed assemblies. The tests cover file format, sample-accurate repeats, callback boundaries, changing requests, escalation, cooldown, containment, re-ignition and native level restoration. Reserve a QA session for live playback. Check music volume and mute, a weather change during a fire, pause and resume, a saved active fire, containment and unloading. Confirm native music returns and no extra voices remain. Use a copied save and the shared QA lock.

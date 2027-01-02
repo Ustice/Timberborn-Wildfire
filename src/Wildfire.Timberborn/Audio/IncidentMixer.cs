@@ -108,8 +108,8 @@ internal sealed class IncidentMixer
                 output[p+c] = Math.Clamp(value * end, -1f, 1f);
             }
             _crewTick = _crew > 0 ? (_crewTick + 1) % (_layers.Crew.Length / 2) : 0;
-            // The local pack repeats every 120 s. Keep the playhead bounded.
-            _tick = (_tick + 1) % (120 * Rate);
+            // The local pack repeats every 600 s. Keep the playhead bounded.
+            _tick = (_tick + 1) % (600 * Rate);
             if (relief || _previous == Passage.Relief) _tail++;
             if (relief && _tail >= _tailLength)
             {

@@ -1,10 +1,12 @@
 # Wildfire adaptive music findings
 
+The [current in-game arrangement](README.md) uses IncidentMixer. These measurements describe its predecessor.
+
 1 January 2027 · Score prototype at `12730e337cd7b4024a02570047638fe580ca36ff`
 
 **Keep musical timing independent of game frames.** The existing C# passage selector and renderer were inexpensive in an isolated benchmark. The main unknown is the cost of the complete Unity integration during a busy settlement. Profile that before adding threads or optimizing the mixer.
 
-## What exists
+## Original baseline
 
 - The score branch uses one active passage and a second during a transition. `FireMusic` checks for music files at startup and loads the PCM data on a worker. Each update reads an existing active-cell count and pending event flags. `FireScore` requests a passage. The streaming callback in `ScoreTransport` owns the playheads and blends passages without waiting on the game thread.
 - The older runtime format has four fire loops and a one-shot relief ending. A switch uses the second bar of a two-bar pair as a pickup. The selector holds reductions for three seconds and requests relief after two seconds without fire. These are prototype defaults.
