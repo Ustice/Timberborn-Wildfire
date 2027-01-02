@@ -127,22 +127,34 @@ public sealed class BurnOrdersTests
     }
 
     [Theory]
-    [InlineData(-1, 0, .6f)]
-    [InlineData(0, 1, .6f)]
-    [InlineData(1, 0, .61f)]
-    [InlineData(0, 0, 0)]
-    public void ChangedWindAfterReloadCancelsWithoutAutomaticallyRetrying(float x, float y, float strength)
+    [InlineData(0, -1, 0, .6f)]
+    [InlineData(0, 0, 1, .6f)]
+    [InlineData(0, 1, 0, .61f)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(2, 0, 1, .6f)]
+    [InlineData(5, 0, 1, .6f)]
+    public void ChangedWindAfterReloadCancelsWithoutAutomaticallyRetrying(
+        int completed, float x, float y, float strength)
     {
         var orders = new BurnOrders();
         orders.Add([_pine, _oak], East);
+        for (int step = 1; step <= completed; ++step)
+        {
+            Assert.Equal(2, orders.Prepare([_pine, _oak], East).Smoke.Length);
+            orders.Complete();
+        }
+
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
         var (smoke, sparks, cancelled) = restored.Prepare([_pine, _oak], new(x, y, strength));
         Assert.Empty(smoke);
         Assert.Empty(sparks);
         Assert.Equal(2, cancelled);
-        restored.Complete();
-        Assert.Empty(restored.Prepare([_pine, _oak], East).Smoke);
+        Assert.Empty(restored.Complete());
+        Assert.Empty(restored.Encode());
+        var originalWind = restored.Prepare([_pine, _oak], East);
+        Assert.Empty(originalWind.Smoke);
+        Assert.Empty(originalWind.Sparks);
     }
 
     [Fact]

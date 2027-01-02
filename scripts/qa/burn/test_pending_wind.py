@@ -19,6 +19,18 @@ class PendingWindTests(TestCase):
         self.assertTrue(reviewed(snapshot, 3))
         snapshot.order = "pine/3/0.6/0.8/0.2/5"
         self.assertTrue(reviewed(snapshot, 3))
+        for remaining in range(5):
+            snapshot.order = "pine/3/0.6/0.8/0.2" + (f"/{remaining}" if remaining else "")
+            self.assertTrue(reviewed(snapshot, 3, remaining=remaining))
+            with self.assertRaises(ValueError):
+                reviewed(snapshot, 3, remaining=(remaining + 1) % 5)
+            if remaining:
+                with self.assertRaises(ValueError):
+                    reviewed(snapshot, 3)
+        for suffix in ("0", "-1", "03", "3/5"):
+            snapshot.order = f"pine/3/0.6/0.8/0.2/{suffix}"
+            with self.assertRaises(ValueError):
+                reviewed(snapshot, 3)
         for order in ("pine/3/0.6/0.8/0.2/6", "pine/3/0.6/0.8/0.2/bad", "pine/3/0.6/-0.8/0.2", "pine/3/0.6/0.8/0.3", "pine/3/NaN/0.8/0.2",
                       "pine/4/0.6/0.8/0.2", "pine/3/0.6/0.8", "other/3"):
             with self.subTest(order=order), self.assertRaises(ValueError):

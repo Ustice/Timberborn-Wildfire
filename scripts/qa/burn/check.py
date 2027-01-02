@@ -170,6 +170,9 @@ def audit(folder, control=None):
         require(queued.smoke == 0, "Expected a clear grove")
         for age in (1, 2, 5) if steps == 5 else (1,):
             sample = first if age == 1 else Snapshot(folder / f"step-{age}.timber")
+            if (folder / "fixed").exists():
+                steady_clock(queued, sample)
+                require(reviewed(sample, root, remaining=steps - age), f"Missing reviewed wind at step {age}")
             pending = site if age == steps else f"{site}/{steps - age}"
             require(sample.tick == queued.tick + age and sample.order == pending and not sample.burning and
                     sample.trees[root] == queued.trees[root] and sample.fuel(root) == queued.fuel(root) and
@@ -187,7 +190,6 @@ def audit(folder, control=None):
     require(end.tick == queued.tick + duration and not end.order, "Order survived dispatch")
     require(first.trees[root] == queued.trees[root] == end.trees[root], "Tree identity changed")
     if (folder / "fixed").exists():
-        steady_clock(queued, first)
         steady_clock(queued, ignition)
         steady_clock(queued, end)
         require(queued.wind == first.wind == ignition.wind == end.wind and end.wind["NextWindChangeTime"] == 7,

@@ -7,12 +7,16 @@ from zipfile import ZipFile
 from snapshot import Snapshot, require, steady_clock
 
 
-def reviewed(snapshot, root):
+def reviewed(snapshot, root, *, remaining=None):
     site = f"{snapshot.trees[root]}/{root}"
     if snapshot.order == site:
         return False  # Historical fixture, no wind recorded.
     fields = (snapshot.order or "").split("/")
-    if len(fields) == 6 and fields[-1] in ("smoke", "5"):
+    if remaining is not None:
+        require(0 <= remaining <= 4, "Invalid remaining smoke steps")
+        require(fields[5:] == ([str(remaining)] if remaining else []), "Wrong smoke countdown")
+        fields = fields[:5]
+    elif len(fields) == 6 and fields[-1] in ("smoke", "5"):
         fields.pop()
     require(len(fields) == 5 and "/".join(fields[:2]) == site, "Wrong owner or ignition point")
     x, y, strength = map(float, fields[2:])
