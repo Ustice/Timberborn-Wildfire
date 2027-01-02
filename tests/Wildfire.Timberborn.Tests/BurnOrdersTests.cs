@@ -39,8 +39,9 @@ public sealed class BurnOrdersTests
         for (int step = 1; step <= 5; step++)
         {
             var pending = restored.Prepare([_pine, _oak], East);
-            Assert.Equal(new[] { 13, 41 }, pending.Smoke);
+            Assert.Equal(new[] { 13, 41 }, pending.Smoke.Select(c => c.Cell));
             Assert.Empty(pending.Sparks);
+            Assert.All(pending.Smoke, cue => Assert.Equal(5 - step, cue.Remaining));
             Assert.Empty(restored.Complete());
             string save = restored.Encode();
             restored = new BurnOrders();
@@ -64,12 +65,12 @@ public sealed class BurnOrdersTests
             if (step == 2) orders.Add([_pine, _oak], East);
             var pending = orders.Prepare([_pine, _oak], East);
             Assert.Empty(pending.Sparks);
-            Assert.Equal(step == 1 ? new[] { 41 } : new[] { 13, 41 }, pending.Smoke);
+            Assert.Equal(step == 1 ? new[] { 41 } : new[] { 13, 41 }, pending.Smoke.Select(c => c.Cell));
             orders.Complete();
         }
         var mixed = orders.Prepare([_pine, _oak], East);
         Assert.Equal(41, Assert.Single(mixed.Sparks));
-        Assert.Equal(13, Assert.Single(mixed.Smoke));
+        Assert.Equal(13, Assert.Single(mixed.Smoke).Cell);
         orders.Complete();
         Assert.Equal(13, Assert.Single(orders.Prepare([_oak], East).Sparks));
     }
@@ -81,7 +82,7 @@ public sealed class BurnOrdersTests
         orders.Add([_pine], East);
         for (int step = 1; step <= 5; step++)
         {
-            Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Smoke));
+            Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Smoke).Cell);
             var retry = orders.Prepare([_pine], East);
             Assert.Empty(retry.Smoke);
             Assert.Empty(retry.Sparks);
@@ -97,7 +98,7 @@ public sealed class BurnOrdersTests
         Assert.True(orders.Restore($"{_pine.Owner:N}/41/1/0/0.6/smoke,{_oak.Owner:N}/13/1/0/0.6"));
         var first = orders.Prepare([_pine, _oak], East);
         Assert.Equal(13, Assert.Single(first.Sparks));
-        Assert.Equal(41, Assert.Single(first.Smoke));
+        Assert.Equal(41, Assert.Single(first.Smoke).Cell);
         orders.Complete();
         Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Sparks));
     }
@@ -157,7 +158,7 @@ public sealed class BurnOrdersTests
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
         var (smoke, sparks, cancelled) = restored.Prepare([_oak, _pine, older, new(Guid.NewGuid(), 75)], north);
-        Assert.Equal(13, Assert.Single(smoke));
+        Assert.Equal(13, Assert.Single(smoke).Cell);
         Assert.Equal(44, Assert.Single(sparks));
         Assert.Equal(1, cancelled);
     }
@@ -171,11 +172,11 @@ public sealed class BurnOrdersTests
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
         var rounded = new FireSimWind(-.79999995f, .6f, .21104331f);
-        Assert.Equal(41, Assert.Single(restored.Prepare([_pine], rounded).Smoke));
+        Assert.Equal(41, Assert.Single(restored.Prepare([_pine], rounded).Smoke).Cell);
         orders.Add([_pine], FireSimWind.None);
         Assert.True(restored.Restore(orders.Encode()));
         Assert.Equal(1, restored.Prepare([_pine], East).WindCancelled);
-        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], default).Smoke));
+        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], default).Smoke).Cell);
     }
 
     [Theory]

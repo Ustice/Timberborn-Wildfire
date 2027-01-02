@@ -179,6 +179,14 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
     }
 
+    private KindlingPlume? _kindling;
+    internal void DrawKindling(KindlingCue[] cues, int maxLevel)
+    {
+        if (!_initialized) return;
+        float scale = _appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale;
+        (_kindling ??= new()).Draw(cues, _grid, maxLevel, _windProvider.CurrentWind.Normalized(), _faded ? scale * .2f : scale);
+    }
+
     internal void FlashFlame(int cell, bool fromTank)
     {
         if (!_initialized || _flashKernel < 0) return;
@@ -522,6 +530,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
     private void DisposeGpuResources()
     {
+        _kindling?.Dispose();
+        _kindling = null;
         _cloudComposite?.Dispose();
         _cloudComposite = null;
         _stumps?.Dispose();

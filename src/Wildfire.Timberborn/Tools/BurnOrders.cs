@@ -26,13 +26,13 @@ internal sealed class BurnOrders
     }
 
     // Each pass sees only sites that are still cold, dry and owned by the same object.
-    public (int[] Smoke, int[] Sparks, int WindCancelled) Prepare(IEnumerable<BurnSite> current, FireSimWind wind)
+    public (KindlingCue[] Smoke, int[] Sparks, int WindCancelled) Prepare(IEnumerable<BurnSite> current, FireSimWind wind)
     {
         // A rejected dispatch retains the queued inputs. Never append a spark
         // to a wisp waiting for its first successful step.
-        if (_submitted != null) return (Array.Empty<int>(), Array.Empty<int>(), 0);
+        if (_submitted != null) return (Array.Empty<KindlingCue>(), Array.Empty<int>(), 0);
         var next = new Dictionary<Guid, Order>();
-        var smoke = new SortedSet<int>();
+        var smoke = new SortedDictionary<int, KindlingCue>();
         var sparks = new SortedSet<int>();
         int cancelled = 0;
         foreach (var site in current)
@@ -41,14 +41,16 @@ internal sealed class BurnOrders
             if (order.ReviewedWind is { } reviewed && !reviewed.MatchesForIgnition(wind)) cancelled++;
             else if (order.Remaining > 0)
             {
-                smoke.Add(site.Cell);
-                next[site.Owner] = order with { Remaining = order.Remaining - 1 };
+                int remaining = order.Remaining - 1;
+                if (!smoke.TryGetValue(site.Cell, out var cue) || remaining < cue.Remaining)
+                    smoke[site.Cell] = new(site.Cell, remaining);
+                next[site.Owner] = order with { Remaining = remaining };
             }
             else sparks.Add(site.Cell);
         }
         _pending = next;
         _submitted = sparks.ToArray();
-        return (smoke.ToArray(), _submitted, cancelled);
+        return (smoke.Values.ToArray(), _submitted, cancelled);
     }
 
     public int[] Complete()

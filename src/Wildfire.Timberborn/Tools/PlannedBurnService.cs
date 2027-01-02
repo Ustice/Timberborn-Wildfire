@@ -22,6 +22,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     private static readonly PropertyKey<string> Pending = new("Sites");
     private readonly BurnPreviewTracer _tracer = new();
     private readonly BurnOrders _orders = new();
+    private KindlingCue[] _submittedSmoke = Array.Empty<KindlingCue>();
 
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entities;
@@ -65,6 +66,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     public void Unload()
     {
+        _runtime.Kindling = Array.Empty<KindlingCue>();
+        _submittedSmoke = Array.Empty<KindlingCue>();
         _runtime.PreparingFireTick -= Prepare;
         _runtime.CompletedFireTick -= Complete;
     }
@@ -187,10 +190,14 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         var sites = PlannedBurn.RecheckSites(grid, field.Cells, Footprints(_orders.Owners, grid));
         if (_runtime.CreateBurnMaterialReader() is not { } materialAt) return;
         var (smoke, sparks, windCancelled) = _orders.Prepare(sites, _wind.CurrentWind.Normalized());
-        foreach (int cell in smoke)
+        // A retried dispatch retains its original inputs until completion.
+        if (smoke.Length != 0) _submittedSmoke = smoke;
+        for (int i = 0; i < smoke.Length; i++)
         {
+            int cell = smoke[i].Cell;
             var air = WildfireTransportFieldState.Unpack(field.TransportFields[cell]);
             var fuel = WildfireMaterialFieldState.Unpack(materialAt(cell).PackedState);
+            smoke[i] = smoke[i] with { Tainted = fuel.SmokeContamination > 0 };
             if (PlannedBurn.Kindling(cell, air, fuel) is { } change)
                 system.RegisterChange(change, "planned_burn_smoke", shouldLog: false);
         }
@@ -204,6 +211,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     private void Complete(GpuFireStepResult step)
     {
+        _runtime.Kindling = _submittedSmoke;
+        _submittedSmoke = Array.Empty<KindlingCue>();
         var submitted = _orders.Complete();
         if (submitted.Length == 0) return;
         // Timberborn reuses one notification label. Sending a count here

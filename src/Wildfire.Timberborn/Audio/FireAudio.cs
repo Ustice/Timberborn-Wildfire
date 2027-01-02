@@ -129,6 +129,11 @@ public sealed class FireAudio : IUpdatableSingleton, IUnloadableSingleton
                 voices.MoveTo(new Vector3(x + .5f, z + .5f, y + .5f));
                 _target = scene.Mix(_wind.CurrentWind.Strength);
             }
+            else if (KindlingCue.NearestGlow(_runtime.Kindling, grid, listener) is { } ember)
+            {
+                voices.MoveTo(ember);
+                _target = new(.09f, 0, 0);
+            }
         }
         voices.FadeTo(_target, elapsed);
     }
