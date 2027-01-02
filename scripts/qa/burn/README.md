@@ -223,6 +223,7 @@ Run the steady dry control above, then these independent copies.
 WILDFIRE_RIVER_STEP=4 bun scripts/qa/burn/play.ts allow
 WILDFIRE_RIVER_STEP=5 bun scripts/qa/burn/play.ts allow
 WILDFIRE_RIVER_STEP=25 bun scripts/qa/burn/play.ts allow
+WILDFIRE_RIVER_STEP=30 bun scripts/qa/burn/play.ts allow
 WILDFIRE_RIVER_STEP=5 WILDFIRE_SMALL_PULSE=1 bun scripts/qa/burn/play.ts allow
 python3 -B scripts/qa/burn/flow.py "$dry" "$early" "$late" "$small"
 ```
@@ -246,10 +247,16 @@ wetness per height, fuel, flame, native tree identity, mortality and
 flooding stress. In-frame water samples may precede completion of the
 native tick, so exact depths can differ from the following saved column.
 
-In the layered grove on Experimental 1.1.2.9, the step 25 release wet
-the trunks but fire was still burning above them at step 37. At step 120
-all three mature trees had died. The young pine kept all eight fuel units.
-The stand retained 24 of 80 units, including fuel on dead trees.
+The step 25 and 30 trials both have two burning bases at step 25.
+Releasing water then put both out by step 27 and saved all four pines
+with 79 of 80 fuel units. Waiting until step 30 let fire climb above
+the water. At step 120 a single layer was still burning above a wet trunk.
+By step 180 the fire was out. The three mature pines died and the young
+pine survived. The stand retained 23 fuel units, including wood on dead trees.
+
+In older recordings with immediate ignition, the step 25 release already
+left fire above the water. The original 24-unit fuel check still applies
+to those layered groves.
 
 Earlier trials used four full-height fuel columns. Before live contact, the early flood
 reached the trunk by step 7 while the fire cell still had zero wetness.

@@ -109,7 +109,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                 }
                 if (release > 0) Flood(step);
                 if (step is 1 or 6 or 12 or 25 or 45 or 51 or 52 or 53 or 58 or 65 or 80 or 110) ScreenCapture.CaptureScreenshot(FileAt($"burn-{step}.png"));
-                if (step is 1 or 2 or 5 or 6 or 25 or 45 or 58 or 59 or 80)
+                if (step is 1 or 2 or 5 or 6 or 25 or 45 or 58 or 59 or 80 || (release == 30 && step == 120))
                 {
                     speed.ChangeSpeed(0);
                     ticker.FinishFullTick();
@@ -118,7 +118,7 @@ public sealed class BurnObserver(GameLoader loader, SpeedManager speed, FireSafe
                     speed.ChangeSpeed((gate.HasSensor || gate.HasAir) && step == 1 ? 1 : 2);
                 }
             }
-            int duration = release == 160 ? release + 20 : gate.Duration;
+            int duration = release is 30 or 160 ? 180 : gate.Duration;
             if (step + elapsed < duration && Time.realtimeSinceStartup - start < duration + 30) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;

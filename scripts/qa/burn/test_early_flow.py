@@ -1,7 +1,8 @@
 from types import SimpleNamespace
 from unittest import TestCase
 
-from check import check_early_flow, check_spark
+from check import check_spark
+from flood import check_early_flow, final_fuel
 from snapshot import ROOT
 
 
@@ -45,3 +46,18 @@ class EarlyFlowTests(TestCase):
         for changed in ({7: (.01, "True")}, {8: (.009, "True")}, {8: (.06, "False")}):
             with self.assertRaises(ValueError):
                 check_early_flow(trace([6, 7]), levels | changed, 5, True)
+
+    def test_same_release_has_different_consequences_after_the_smoke_lead_in(self):
+        grove = (21022, ROOT, 21122, 21123)
+        def remaining(release):
+            return sum(sum(final_fuel(queued, release, tree)) for tree in grove)
+
+        def fuel(tree):
+            return (8, 0, 0) if tree == 21122 else (8, 8, 8)
+
+        queued = pine(order="pine/5", growth=True, fuel=fuel)
+        self.assertEqual([remaining(step) for step in (4, 5, 25, 30)], [80, 80, 79, 23])
+        queued.order = "pine"
+        self.assertEqual([remaining(step) for step in (5, 25)], [79, 24])
+        queued.growth = False
+        self.assertEqual(remaining(25), 16)
