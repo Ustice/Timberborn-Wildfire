@@ -9,7 +9,16 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident, ScoreLa
 {
     internal const int Rate = 48000;
     internal const int Channels = 2;
+    internal const int Bar = Rate * 5 / 4;
     private const int SamplesPerSecond = Rate * Channels;
+
+    internal static void ValidateSections(float[][] parts)
+    {
+        if (parts.Length != (int)Passage.Silent) throw new ArgumentException("Expected four loops and an ending.");
+        for (int i = 0; i < (int)Passage.Relief; i++)
+            if (parts[i].Length == 0 || parts[i].Length % (Channels * 2 * Bar) != 0)
+                throw new ArgumentException("Each loop must contain whole pairs of bars.");
+    }
 
     internal static ScoreFiles Read(string folder)
     {

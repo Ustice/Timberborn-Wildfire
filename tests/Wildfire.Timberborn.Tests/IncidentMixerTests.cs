@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class IncidentMixerTests
 {
-    private const int Bar = ScoreTransport.Bar;
+    private const int Bar = ScoreFiles.Bar;
 
     private static float[] Constant(float sample)
     {

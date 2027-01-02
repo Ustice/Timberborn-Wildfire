@@ -24,16 +24,16 @@ sealed class ScoreMixer
     public bool Finished => _finished;
 
     public ScoreMixer(int framesPerBar, float[][] sections, float[] ending, Layer[]? layers = null,
-        float[]? intro = null, int? transitionFrames = null, int? endingTransitionFrames = null,
-        int? releaseFrames = null, int attackFrames = 1, int introFadeFrames = 1)
+        float[]? intro = null, Fades? fades = null)
     {
         if (framesPerBar <= 0) throw new ArgumentOutOfRangeException(nameof(framesPerBar));
         _bar = framesPerBar;
-        _transition = transitionFrames ?? Math.Max(1, _bar / 2);
-        _endingTransition = endingTransitionFrames ?? _transition;
-        _attack = attackFrames;
-        _introFade = introFadeFrames;
-        _release = releaseFrames ?? _bar;
+        fades ??= new Fades();
+        _transition = fades.Transition ?? Math.Max(1, _bar / 2);
+        _endingTransition = fades.IntoEnding ?? _transition;
+        _attack = fades.Attack;
+        _introFade = fades.IntroRelease;
+        _release = fades.Release ?? _bar;
         if (_transition < 1 || _transition > _bar || _endingTransition < 1 || _endingTransition > _bar)
             throw new ArgumentException("Transitions must fit within a bar.");
         if (_attack <= 0 || _introFade <= 0 || _release <= 0)
@@ -45,10 +45,11 @@ sealed class ScoreMixer
         _ending = ending;
         if (intro != null) Validate(intro, false);
         _intro = intro ?? Array.Empty<float>();
-        _voices = new Voice[layers?.Length ?? 0];
+        layers ??= Array.Empty<Layer>();
+        _voices = new Voice[layers.Length];
         for (int i = 0; i < _voices.Length; ++i)
         {
-            var layer = layers![i] ?? throw new ArgumentException("Missing layer.");
+            var layer = layers[i] ?? throw new ArgumentException("Missing layer.");
             Validate(layer.Samples, true);
             if (layer.EndingAccent != null) Validate(layer.EndingAccent, false);
             _voices[i] = new Voice(layer);
@@ -105,6 +106,8 @@ sealed class ScoreMixer
         }
     }
 
+    // Read once per bar. A producer may change its mind during the intro or
+    // a fade without tearing a section away from the gains published with it.
     private bool Boundary()
     {
         var next = _requested;
