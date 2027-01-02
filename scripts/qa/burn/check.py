@@ -13,7 +13,11 @@ from snapshot import Snapshot, require, steady_clock
 
 def compare_replay(control, folder, queued, duration):
     changes = set()
-    opening = (0, 1, 2) if queued.order.endswith("/smoke") else (0, 1)
+    opening = (0, 1)
+    if queued.order.endswith("/smoke"):
+        opening = (0, 1, 2)
+    elif queued.order.endswith("/5"):
+        opening = (0, 1, 2, 5, 6)
     checkpoints = (*opening, 25, 45, 58, 59, 80, duration)
     for step in checkpoints:
         name = {0: "queued", 1: "first", duration: "after"}.get(step, f"step-{step}") + ".timber"
@@ -160,18 +164,24 @@ def audit(folder, control=None):
     end = Snapshot(folder / "after.timber")
     require(first.tick == queued.tick + 1, "Missed first fire step")
     ignition = first
-    if queued.order.endswith("/smoke"):
-        require(first.order == queued.order.removesuffix("/smoke") and not first.burning and
-                first.fuel(root) == queued.fuel(root) and first.cells[root] == queued.cells[root],
-                "Wisp changed the pine or lost its spark")
-        require(queued.smoke == 0 and first.smoke == 1 and first.tainted_smoke == int(bool(profile)),
-                "Expected one wisp with the pine's contamination")
-        ignition = Snapshot(folder / "step-2.timber")
+    if queued.order.endswith(("/smoke", "/5")):
+        site, phase = queued.order.rsplit("/", 1)
+        steps = 1 if phase == "smoke" else 5
+        require(queued.smoke == 0, "Expected a clear grove")
+        for age in (1, 2, 5) if steps == 5 else (1,):
+            sample = first if age == 1 else Snapshot(folder / f"step-{age}.timber")
+            pending = site if age == steps else f"{site}/{steps - age}"
+            require(sample.tick == queued.tick + age and sample.order == pending and not sample.burning and
+                    sample.trees[root] == queued.trees[root] and sample.fuel(root) == queued.fuel(root) and
+                    sample.cells[root] == queued.cells[root], f"Unexpected kindling at step {age}")
+            require(sample.smoke == 1 and sample.tainted_smoke == int(bool(profile)),
+                    f"Expected one wisp with the pine's contamination at step {age}")
+        ignition = Snapshot(folder / f"step-{steps + 1}.timber")
         alert = re.search(r"^wildfire_timberborn_player_fire_alert_updated .*?tick=(\d+) fire_started=([1-9]\d*) "
                           r".*?focus_cell_index=(\d+) ", log, re.M)
         require(alert and tuple(map(int, alert.groups())) == (ignition.tick, 1, root),
                 "First fire alert should follow the wisp and focus the burning base")
-        require(ignition.tick == first.tick + 1 and ignition.trees[root] == first.trees[root],
+        require(ignition.tick == first.tick + steps and ignition.trees[root] == first.trees[root],
                 "Missed spark or changed owner")
     require(ignition.burning == {root} and not ignition.order, "Expected one base ignition")
     require(end.tick == queued.tick + duration and not end.order, "Order survived dispatch")

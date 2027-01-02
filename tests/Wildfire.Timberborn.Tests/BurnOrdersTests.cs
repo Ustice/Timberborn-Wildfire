@@ -36,19 +36,22 @@ public sealed class BurnOrdersTests
         orders.Add([_pine], East);
         var restored = new BurnOrders();
         Assert.True(restored.Restore(orders.Encode()));
-        var first = restored.Prepare([_pine, _oak], East);
-        Assert.Equal(new[] { 13, 41 }, first.Smoke);
-        Assert.Empty(first.Sparks);
-        Assert.Empty(restored.Complete());
-
-        var primed = new BurnOrders();
-        Assert.True(primed.Restore(restored.Encode()));
-        var second = primed.Prepare([_pine, _oak], East);
-        Assert.Empty(second.Smoke);
-        Assert.Equal(new[] { 13, 41 }, second.Sparks);
-        Assert.Equal(second.Sparks, primed.Complete());
-        Assert.Empty(primed.Prepare([_pine, _oak], East).Sparks);
-        Assert.Equal("", primed.Encode());
+        for (int step = 1; step <= 5; step++)
+        {
+            var pending = restored.Prepare([_pine, _oak], East);
+            Assert.Equal(new[] { 13, 41 }, pending.Smoke);
+            Assert.Empty(pending.Sparks);
+            Assert.Empty(restored.Complete());
+            string save = restored.Encode();
+            restored = new BurnOrders();
+            Assert.True(restored.Restore(save));
+        }
+        var ignition = restored.Prepare([_pine, _oak], East);
+        Assert.Empty(ignition.Smoke);
+        Assert.Equal(new[] { 13, 41 }, ignition.Sparks);
+        Assert.Equal(ignition.Sparks, restored.Complete());
+        Assert.Empty(restored.Prepare([_pine, _oak], East).Sparks);
+        Assert.Equal("", restored.Encode());
     }
 
     [Fact]
@@ -56,9 +59,14 @@ public sealed class BurnOrdersTests
     {
         var orders = new BurnOrders();
         orders.Add([_pine], East);
-        orders.Prepare([_pine], East);
-        orders.Complete();
-        orders.Add([_pine, _oak], East);
+        for (int step = 1; step <= 5; step++)
+        {
+            if (step == 2) orders.Add([_pine, _oak], East);
+            var pending = orders.Prepare([_pine, _oak], East);
+            Assert.Empty(pending.Sparks);
+            Assert.Equal(step == 1 ? new[] { 41 } : new[] { 13, 41 }, pending.Smoke);
+            orders.Complete();
+        }
         var mixed = orders.Prepare([_pine, _oak], East);
         Assert.Equal(41, Assert.Single(mixed.Sparks));
         Assert.Equal(13, Assert.Single(mixed.Smoke));
@@ -67,15 +75,30 @@ public sealed class BurnOrdersTests
     }
 
     [Fact]
-    public void RetryCannotSubmitTheSparkAlongsideItsWisp()
+    public void RetryCannotAdvanceTheCountdownOrDuplicateAChange()
     {
         var orders = new BurnOrders();
         orders.Add([_pine], East);
-        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Smoke));
-        var retry = orders.Prepare([_pine], East);
-        Assert.Empty(retry.Smoke);
-        Assert.Empty(retry.Sparks);
-        Assert.Empty(orders.Complete());
+        for (int step = 1; step <= 5; step++)
+        {
+            Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Smoke));
+            var retry = orders.Prepare([_pine], East);
+            Assert.Empty(retry.Smoke);
+            Assert.Empty(retry.Sparks);
+            Assert.Empty(orders.Complete());
+        }
+        Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Sparks));
+    }
+
+    [Fact]
+    public void ExistingOrdersKeepTheirPromisedIgnitionTime()
+    {
+        var orders = new BurnOrders();
+        Assert.True(orders.Restore($"{_pine.Owner:N}/41/1/0/0.6/smoke,{_oak.Owner:N}/13/1/0/0.6"));
+        var first = orders.Prepare([_pine, _oak], East);
+        Assert.Equal(13, Assert.Single(first.Sparks));
+        Assert.Equal(41, Assert.Single(first.Smoke));
+        orders.Complete();
         Assert.Equal(41, Assert.Single(orders.Prepare([_pine], East).Sparks));
     }
 
@@ -156,6 +179,9 @@ public sealed class BurnOrdersTests
     }
 
     [Theory]
+    [InlineData("1/0/0.6/0")]
+    [InlineData("1/0/0.6/6")]
+    [InlineData("1/0/0.6/-1")]
     [InlineData("1/0/0.6/bad")]
     [InlineData("1/0/0.6/smoke/smoke")]
     [InlineData("0/0/1")]
