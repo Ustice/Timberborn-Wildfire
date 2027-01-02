@@ -35,3 +35,12 @@ class ChangeTests(unittest.TestCase):
                               ("uncovered=0", "uncovered=3")]:
             with self.subTest(before=before, after=after), self.assertRaises(ValueError):
                 summarize(log.replace(before, after), 2)
+
+    def test_full_shortlist_cannot_leave_a_change_uncovered(self):
+        log = ("wildfire_change_probe sample=1 bodies=1 added=1 removed=0 notified=0 changed=0 missed=0 "
+               "growth_only=0 silent_growth=0 queued=0 polled=0 crossings=0 unbound=0 candidates=0 uncovered=0 sample_us=2\n"
+               "wildfire_change_probe sample=2 bodies=1 added=0 removed=0 notified=0 changed=1 missed=1 "
+               "growth_only=0 silent_growth=0 queued=0 polled=1 crossings=1 unbound=0 candidates=1 uncovered=0 sample_us=8")
+        self.assertEqual(summarize(log, 2)["uncovered"], 0)
+        with self.assertRaisesRegex(ValueError, "Inconsistent candidate coverage"):
+            summarize(log.replace("candidates=1 uncovered=0", "candidates=1 uncovered=1"), 2)

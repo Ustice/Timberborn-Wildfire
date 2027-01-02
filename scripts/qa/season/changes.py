@@ -14,8 +14,9 @@ def check_batch(row, previous):
     polled, queued = row["polled"], row["queued"]
     extra = row["crossings"] + row["unbound"]
     require(extra <= polled and polled + queued <= previous, "Invalid tree polling coverage")
-    require(row["candidates"] == queued + extra, "Invalid event batch size")
-    require(0 <= row["changed"] - row["uncovered"] <= row["candidates"],
+    candidates, uncovered = row["candidates"], row["uncovered"]
+    require(candidates == queued + extra, "Invalid event batch size")
+    require(0 <= row["changed"] - uncovered <= candidates and uncovered <= previous - candidates,
             "Inconsistent candidate coverage")
 
 

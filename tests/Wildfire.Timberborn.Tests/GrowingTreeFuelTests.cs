@@ -83,6 +83,29 @@ public sealed class GrowingTreeFuelTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeGrowthCanExposeANewFuelLayerWithoutHasGrown(bool ashBonus)
+    {
+        var plant = new NativeAshGrowthFixture(duration: 2f) { Day = .666f };
+        var tree = Pine(plant.Progress);
+        var roles = new TimberbornBodyInventoryDeclarations(Tree, []);
+        var readings = new PlantObservationCache();
+        Assert.Equal(1, tree.FuelHeight);
+        Assert.NotNull(readings.ObserveStanding(tree, roles, plant.Progress, false));
+
+        // Start just below one third. Either the clock or the bonus alone can cross it.
+        if (ashBonus) Assert.True(plant.Advance(.01f));
+        else plant.Day += .01f;
+
+        Assert.Equal(0, plant.Completed);
+        Assert.Null(readings.ObserveStanding(tree, roles, plant.Progress, false));
+        var refreshed = Pine(plant.Progress);
+        Assert.Equal(2, refreshed.FuelHeight);
+        Assert.Equal(plant.Progress, readings.ObserveStanding(refreshed, roles, plant.Progress, false)!.InitialGrowthProgress);
+    }
+
+    [Theory]
     [InlineData(0f, 1)]
     [InlineData(.00249928236f, 1)]
     [InlineData(.333f, 1)]
