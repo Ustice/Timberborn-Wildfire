@@ -71,4 +71,6 @@ The portable suite runs the checked-in Core, CLI, and compute-contract tests wit
 
 ## License and credits
 
+[Embers on the Wind](scripts/music/README.md), the original Wildfire score and recordings by Jason Kleinberg, is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [music credit](NOTICE.md#music-license) for attribution and scope.
+
 The [MIT License](LICENSE) covers original Wildfire code and tools only. Game assets, artwork, screenshots and third-party material are excluded. See [credits and scope](NOTICE.md) and the [release asset inventory](docs/release/asset-sources.md).

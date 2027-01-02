@@ -2,6 +2,14 @@
 
 [Adaptive music findings, timing measurements and integration plan](ADAPTIVE-MUSIC.md)
 
+## Sharing and remixing
+
+The original score, musical arrangements and recordings are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [license scope and attribution](../../NOTICE.md#music-license). Copy this credit and add what you changed when sharing a remix.
+
+> “[Embers on the Wind](https://github.com/Ustice/Timberborn-Wildfire/tree/main/scripts/music)” by Jason Kleinberg (Ustice), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The [MIT License](../../LICENSE) covers the build scripts. Timberborn’s music remains with the game.
+
 ## Embers on the Wind in Timberborn
 
 The [player pack](../../src/Wildfire.Timberborn/Data/Music) ships in the mod’s Music folder. Adjust Timberborn’s Music slider to balance both soundtracks against the settlement. No authoring tools are required for playback or packaging.

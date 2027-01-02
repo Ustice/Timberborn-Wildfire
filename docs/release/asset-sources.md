@@ -1,6 +1,6 @@
 # Wildfire release asset sources
 
-This inventory traces the Mac tester package to the original models, sounds and sprites. The [MIT License](../../LICENSE) covers original code and tools only. See [credits and scope](../../NOTICE.md) and [issue 11](https://github.com/Ustice/Timberborn-Wildfire/issues/11).
+This inventory traces the Mac tester package to the original models, sounds and sprites. The [music license](../../NOTICE.md#music-license) covers the original score and recordings under CC BY 4.0. The [MIT License](../../LICENSE) covers original code and tools only. See [credits and scope](../../NOTICE.md) and [issue 11](https://github.com/Ustice/Timberborn-Wildfire/issues/11).
 
 ## Player package
 
