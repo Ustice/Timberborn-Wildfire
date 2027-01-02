@@ -62,11 +62,15 @@ test("player packages keep the original license and credits beside the manifest"
   }
 });
 
+// Keep all player bytes in the fixtures. Recompressing 74 MiB of PCM on
+// every repack exhausted the test timeout before the second ZIP was checked.
+const fixtureZip = ["-qr", "-n", ".wav"];
+
 function stagePlaytest() {
   const { root, artifact } = stagePackage();
   const kits = join(root, "testers");
   const zip = join(root, `Wildfire-${releaseManifestIdentity.Version}.zip`);
-  const pack = () => execFileSync("zip", ["-qr", zip, "Wildfire"], { cwd: root });
+  const pack = () => execFileSync("zip", [...fixtureZip, zip, "Wildfire"], { cwd: root });
   pack();
   const original = readFileSync(zip);
   const kit = preparePlaytest(root, kits);
@@ -148,7 +152,7 @@ test("a ZIP must not carry a stale file absent from the validated directory", ()
   const { root, artifact } = stagePackage();
   const extra = join(artifact, "Scripts/SeasonObserver.dll");
   writeFileSync(extra, "probe");
-  execFileSync("zip", ["-qr", "stale.zip", "Wildfire"], { cwd: root });
+  execFileSync("zip", [...fixtureZip, "stale.zip", "Wildfire"], { cwd: root });
   rmSync(extra);
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire", join(root, "stale.zip")))
     .toThrow("SeasonObserver.dll");
@@ -172,7 +176,7 @@ test("the ZIP must match the tested files even when the version, names and sizes
   // Binary bytes, including a NUL. The previous build has the same file length.
   const library = join(artifact, "Scripts/Wildfire.Core.dll");
   writeFileSync(library, Buffer.from([0, 128, 10, 255]));
-  execFileSync("zip", ["-qr", zip, "Wildfire"], { cwd: root });
+  execFileSync("zip", [...fixtureZip, zip, "Wildfire"], { cwd: root });
   expect(validateTimberbornModArtifact(artifact, "Wildfire", zip).zipPath).toBe(zip);
   writeFileSync(library, Buffer.from([0, 129, 10, 255]));
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("Wildfire.Core.dll");
@@ -184,7 +188,7 @@ test("a matching sequence of bytes cannot stand in for a regular file in the ZIP
   rmSync(library);
   symlinkSync("fixture", library);
   const zip = join(root, "link.zip");
-  execFileSync("zip", ["-qry", zip, "Wildfire"], { cwd: root });
+  execFileSync("zip", [...fixtureZip, "-y", zip, "Wildfire"], { cwd: root });
   rmSync(library);
   writeFileSync(library, "fixture");
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("Wildfire.Core.dll");
@@ -209,7 +213,7 @@ test("the ZIP must pass member CRC checks even when staged bytes match", () => {
 test("a repeated member name fails even when both entries match", () => {
   const { root, artifact } = stagePackage();
   const zip = join(root, "duplicate.zip");
-  execFileSync("zip", ["-qr", zip, "Wildfire"], { cwd: root });
+  execFileSync("zip", [...fixtureZip, zip, "Wildfire"], { cwd: root });
   execFileSync("python3", ["-I", "-Wignore", "-c",
     'from zipfile import ZipFile; ZipFile("duplicate.zip", "a").write("Wildfire/Scripts/Wildfire.Core.dll")',
   ], { cwd: root });
@@ -219,7 +223,7 @@ test("a repeated member name fails even when both entries match", () => {
 test("the ZIP must retain every validated data file", () => {
   const { root, artifact } = stagePackage();
   const zipPath = join(root, "incomplete.zip");
-  const result = Bun.spawnSync(["zip", "-qr", zipPath, "Wildfire", "-x", `Wildfire/${stationModel}`], {
+  const result = Bun.spawnSync(["zip", ...fixtureZip, zipPath, "Wildfire", "-x", `Wildfire/${stationModel}`], {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",

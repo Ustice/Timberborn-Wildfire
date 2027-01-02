@@ -6,7 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
-- The download is smaller. We removed two unused ash textures. Scorched ground and ash still use the same artwork.
+- *Embers on the Wind* fades in as fires spread. Listen for the Wardens joining the score and a shared exhale as the fire dies down. Timberborn’s own music returns after containment. Use the Music slider in Settings to adjust both soundtracks.
+- Removed two unused ash textures. Scorched ground and ash still use the same artwork.
 - Reduced the work needed to recover from smoke in long-running settlements and to restore burn marks when loading a save.
 - Wildfire now does less work to keep track of fire damage when beavers harvest crops or fell trees. We’re still investigating periodic stutter.
 - Fixed a possible error when a plant disappears during a check for natural fires. A newly planted crop or tree can no longer take the missing plant’s place in that check.

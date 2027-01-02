@@ -4,13 +4,15 @@
 
 ## Embers on the Wind in Timberborn
 
-Build the optional local pack from the original Crown-Fire sessions with Python and NumPy. Use a fresh output directory to keep retired cues out of the game.
+The [player pack](../../src/Wildfire.Timberborn/Data/Music) ships in the mod’s Music folder. Adjust Timberborn’s Music slider to balance both soundtracks against the settlement. No authoring tools are required for playback or packaging.
+
+To regenerate the pack from the original local Crown-Fire sessions, use Python and NumPy in a fresh output directory.
 
 ```sh
 python3 scripts/music/pack.py /path/to/Crown-Fire artifacts/score/Music
 ```
 
-Copy the resulting `Music` directory beside the mod’s `manifest.json` while Timberborn is closed. Remove it to revert to ordinary music. No REAPER process or plug-in is needed at runtime. The pack contains original recordings and a table of timing marks. The game plays its own soundtrack.
+For a local swap, replace the installed `Music` directory beside `manifest.json` while Timberborn is closed. Remove it to revert to ordinary music. The pack contains original recordings and a table of timing marks. The game plays its own soundtrack.
 
 - The four fire passages last 60 seconds each. After a short entrance they share one continuous clock. The mixer checks requests at 1.25-second bar boundaries and crossfades for half a bar. Time acceleration does not change the tempo.
 - `wardens.wav` fades in for Warden operations or bucket deliveries and includes the wordless calls. A crew that joined the music earns `exhale.wav` at containment. A new flare can interrupt the ending.
@@ -38,9 +40,9 @@ Open the generated `Wildfire.html` in a browser. It contains the recordings and 
 
 These are original Sound sketches. We matched playback levels and faded the tail of *Smoke Over Willow Bend*. The player auditions cuts of full performances. Each track has its own pulse. The cuts have short edge fades and may interrupt a musical phrase. The five-file pack above uses its own aligned loop points.
 
-## Local game prototype
+## Alternate local packs
 
-The score is opt-in. Audio stays outside source control. Omit `entry.wav` to use the earlier player.
+Omit `entry.wav` to use the earlier player.
 
 | File | Format |
 | --- | --- |
@@ -51,7 +53,7 @@ The score is opt-in. Audio stays outside source control. Omit `entry.wav` to use
 
 Swap the files before loading the settlement. No recompilation is needed for a new performance in this format. Missing theme files leave the normal score alone. Malformed packs disable the score for that session.
 
-The prototype follows the existing settlement-wide burning fuel count, independent of camera range. At four cells the music shifts to spread, at twenty to crisis. Building ignition raises intensity for ten seconds. A confirmed workshop ignition can sound once per twenty seconds. After two seconds without fire the score requests relief at a musical boundary. These are listening defaults and use unpaused real time. All rules are in the Timberborn adapter. Nothing is written to a save.
+The score follows the existing settlement-wide burning fuel count, independent of camera range. At four cells the music shifts to spread, at twenty to crisis. Building ignition raises intensity for ten seconds. The shipped pack omits the optional workshop cue. After two seconds without fire the score requests relief at a musical boundary. These are listening defaults and use unpaused real time. All rules are in the Timberborn adapter. Nothing is written to a save.
 
 ## Verification
 

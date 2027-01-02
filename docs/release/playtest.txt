@@ -19,6 +19,13 @@ Updating from 0.1.0.1? Keep a copy of your save from before the update.
 An exhausted plant can write new data that the first playtest cannot read.
 Use that untouched copy if you go back to the older build.
 
+Fire music
+
+Embers on the Wind follows the fire and the responding crew. If wind
+or machinery drowns it out, raise Music in Settings. The same slider
+controls Timberborn’s soundtrack. Please tell us if you hear an abrupt
+transition and which weather was active.
+
 Mac updater
 
 Select Experimental in Steam. Save your settlement. Open the Mac
