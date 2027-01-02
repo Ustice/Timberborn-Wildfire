@@ -217,16 +217,26 @@ synchronize the host's plant spawning.
 
 ## Water moving into a burning stand
 
-Run the steady dry control above, then these three independent copies.
+Run the steady dry control above, then these independent copies.
 
 ```sh
+WILDFIRE_RIVER_STEP=4 bun scripts/qa/burn/play.ts allow
 WILDFIRE_RIVER_STEP=5 bun scripts/qa/burn/play.ts allow
 WILDFIRE_RIVER_STEP=25 bun scripts/qa/burn/play.ts allow
 WILDFIRE_RIVER_STEP=5 WILDFIRE_SMALL_PULSE=1 bun scripts/qa/burn/play.ts allow
 python3 -B scripts/qa/burn/flow.py "$dry" "$early" "$late" "$small"
 ```
 
-Pass trial directories in that order to export aggregate layer counts.
+Use step 4 to check the spark itself. For the layer comparison, pass the
+dry, step 5, step 25 and small pulse trials to `flow.py`.
+
+With the five-step smoke lead-in, the step 4 release reaches the base
+on step 6 and blocks ignition. The order clears without a fire alert.
+A step 5 release lets the base catch on step 6 and puts it out on step 7.
+The smaller pulse leaves a film below the 0.01 uptake threshold on step 7,
+so the flame lasts until step 8. All three trials keep all 80 fuel units
+and all four pines alive through step 120.
+
 The observer adds 3 units of depth (0.5 for the pulse) to one dry native
 column east of the ignition after the indicated fire step. It leaves the
 trees, terrain, wetness and fire alone. This measures the response to
