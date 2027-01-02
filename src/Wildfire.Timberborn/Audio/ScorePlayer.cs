@@ -54,6 +54,7 @@ internal sealed class ScorePlayer : IDisposable
         var voice = _emitter.AddComponent<AudioSource>();
         _voices.Add(voice);
         voice.playOnAwake = false;
+        voice.priority = 0; // Match GameMusicPlayer when a busy settlement exhausts real voices.
         voice.spatialBlend = 0;
         voice.outputAudioMixerGroup = group;
         voice.loop = loop;
@@ -79,7 +80,8 @@ internal sealed class ScorePlayer : IDisposable
         bool warning = _accident != null && _accident.isPlaying;
         if (_current == Passage.Silent && target == Passage.Silent && !warning && _blend == 0) return;
         if (!_native) throw new InvalidOperationException("Game music emitter was removed.");
-        _native.GetComponents(_sources);
+        // Sounds.CreateAudioSourceRoot parents clip-specific emitters under GameMusicPlayer.
+        _native.GetComponentsInChildren(false, _sources);
         bool starting = _current == Passage.Silent && target != Passage.Silent;
         bool stopping = _current != Passage.Silent && target == Passage.Silent;
         bool covering = target != Passage.Silent || warning;
@@ -87,6 +89,8 @@ internal sealed class ScorePlayer : IDisposable
         var source = PlayingSource();
         var clip = source ? source!.clip : null;
         bool replaced = clip != _plannedClip;
+        if (source && source!.outputAudioMixerGroup && (starting || replaced))
+            _music.outputAudioMixerGroup = source.outputAudioMixerGroup;
         if (starting || stopping || replaced || _fadeRate == 0 || (urgent && _blend < 1))
         {
             float fade = urgent ? .65f : Duration(source, covering);
@@ -106,7 +110,7 @@ internal sealed class ScorePlayer : IDisposable
         if (target != _current || changed || replaced)
             Debug.Log($"wildfire_music passage={target} color={colors} native={clip?.name} playing={_music.isPlaying} blocks={_mixer?.RenderedBlocks}");
         _current = target;
-        float gain = warning ? .16f : _announcement > 0 ? .47f : .74f;
+        float gain = warning ? .16f : _announcement > 0 ? .55f : .92f;
         _music.volume = Mathf.MoveTowards(_music.volume, gain, elapsed * (warning ? 4f : 1.4f));
         _blend = Mathf.MoveTowards(_blend, covering ? 1 : 0, elapsed * _fadeRate);
         if (_blend > 0) DuckNative();
