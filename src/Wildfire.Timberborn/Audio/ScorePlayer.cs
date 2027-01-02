@@ -15,7 +15,11 @@ internal sealed class ScorePlayer : IDisposable
     private readonly AudioSource? _accident;
     private readonly AudioSource _music;
     private readonly ScoreTransport _transport;
-    private float _blend;
+    private readonly IncidentMixer? _mixer;
+    private readonly NativeCues? _cues;
+    private ScoreColor _colors;
+    private float _blend, _fadeRate, _announcement, _lead;
+    private AudioClip? _plannedClip;
     private bool _paused;
     private Passage _current = Passage.Silent;
 
@@ -25,9 +29,11 @@ internal sealed class ScorePlayer : IDisposable
         try
         {
             _transport = new ScoreTransport(files.Sections);
+            _cues = files.Layers?.Cues;
+            _mixer = files.Layers == null ? null : new IncidentMixer(files);
             _music = Add(group, true);
             _music.clip = AudioClip.Create("Wildfire score", ScoreTransport.Bar * 2, ScoreFiles.Channels,
-                ScoreFiles.Rate, true, _transport.Render);
+                ScoreFiles.Rate, true, Render);
             if (files.Accident != null)
             {
                 _accident = Add(group, false);
@@ -55,9 +61,15 @@ internal sealed class ScorePlayer : IDisposable
         return voice;
     }
 
-    internal bool FinishedRelief => _current == Passage.Relief && _transport.Finished;
+    private void Render(float[] output)
+    {
+        if (_mixer == null) _transport.Render(output);
+        else _mixer.Render(output);
+    }
 
-    internal void Update(Passage target, bool sting, float elapsed)
+    internal bool FinishedRelief => _current == Passage.Relief && (_mixer?.Finished ?? _transport.Finished);
+
+    internal void Update(Passage target, ScoreColor colors, bool sting, float elapsed)
     {
         if (sting && _accident != null)
         {
@@ -66,27 +78,64 @@ internal sealed class ScorePlayer : IDisposable
         }
         bool warning = _accident != null && _accident.isPlaying;
         if (_current == Passage.Silent && target == Passage.Silent && !warning && _blend == 0) return;
-        _transport.Requested = target;
-        if (_current == Passage.Silent && target != Passage.Silent) _music.Play();
-        if (_current != Passage.Silent && target == Passage.Silent) _music.Stop();
-        _current = target;
-        _music.volume = Mathf.MoveTowards(_music.volume, warning ? .16f : .72f, elapsed * (warning ? 4f : 1.2f));
-
+        if (!_native) throw new InvalidOperationException("Game music emitter was removed.");
+        _native.GetComponents(_sources);
+        bool starting = _current == Passage.Silent && target != Passage.Silent;
+        bool stopping = _current != Passage.Silent && target == Passage.Silent;
         bool covering = target != Passage.Silent || warning;
-        _blend = Mathf.MoveTowards(_blend, covering ? 1 : 0, elapsed * (covering ? 1.8f : .65f));
+        bool urgent = target is Passage.Building or Passage.Crisis || warning;
+        var source = PlayingSource();
+        var clip = source ? source!.clip : null;
+        bool replaced = clip != _plannedClip;
+        if (starting || stopping || replaced || _fadeRate == 0 || (urgent && _blend < 1))
+        {
+            float fade = urgent ? .65f : Duration(source, covering);
+            _fadeRate = 1 / fade;
+            _plannedClip = clip;
+        }
+        bool changed = colors != _colors;
+        if (!starting && covering && ((_colors ^ colors) & (ScoreColor.Badtide | ScoreColor.Drought)) != 0)
+            _announcement = 3.5f;
+        _colors = colors;
+        _announcement = Math.Max(0, _announcement - elapsed);
+        _transport.Requested = target;
+        if (starting) _lead = (1 - _blend) / _fadeRate;
+        _mixer?.Request(target, colors, _lead);
+        if (starting) _music.Play();
+        if (stopping) _music.Stop();
+        if (target != _current || changed || replaced)
+            Debug.Log($"wildfire_music passage={target} color={colors} native={clip?.name} playing={_music.isPlaying} blocks={_mixer?.RenderedBlocks}");
+        _current = target;
+        float gain = warning ? .16f : _announcement > 0 ? .47f : .74f;
+        _music.volume = Mathf.MoveTowards(_music.volume, gain, elapsed * (warning ? 4f : 1.4f));
+        _blend = Mathf.MoveTowards(_blend, covering ? 1 : 0, elapsed * _fadeRate);
         if (_blend > 0) DuckNative();
         else RestoreNative();
     }
 
+    private AudioSource? PlayingSource()
+    {
+        foreach (var source in _sources)
+            if (source && source.isPlaying && source.clip) return source;
+        return null;
+    }
+
+    private float Duration(AudioSource? source, bool entering)
+    {
+        if (!source || !source!.clip) return entering ? .8f : 2;
+        var clip = source.clip;
+        if (_cues == null || clip.frequency != ScoreFiles.Rate || Math.Abs(source.pitch - 1) > .001f)
+            return entering ? 2.25f : 3;
+        return _cues.Fade(clip.name, clip.samples, source.timeSamples, entering);
+    }
+
     private void DuckNative()
     {
-        if (!_native) throw new InvalidOperationException("Game music emitter was removed.");
-        _native.GetComponents(_sources);
         // Weather transitions can replace the source while the incident is in progress.
         foreach (var source in _sources)
         {
             _levels.TryGetValue(source, out var level);
-            level = level.Duck(source.volume, _blend);
+            level = level.Duck(source.volume, _blend * _blend * (3 - 2 * _blend));
             _levels[source] = level;
             source.volume = level.Applied;
         }
@@ -96,6 +145,7 @@ internal sealed class ScorePlayer : IDisposable
     {
         foreach (var pair in _levels)
             if (pair.Key) pair.Key.volume = pair.Value.Restore(pair.Key.volume);
+        if (_levels.Count > 0) Debug.Log("wildfire_music restored native");
         _levels.Clear();
     }
 

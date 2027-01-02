@@ -31,7 +31,13 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
 
     private readonly SpeedManager _speed;
 
-    public BrigadeBucketPresentation(SpeedManager speed) => _speed = speed;
+    private readonly Audio.FireAudio _audio;
+
+    public BrigadeBucketPresentation(SpeedManager speed, Audio.FireAudio audio)
+    {
+        _speed = speed;
+        _audio = audio;
+    }
 
     public void Awake()
     {
@@ -51,6 +57,7 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
         try
         {
             if (_duty.Phase == BorrowedDutyPhase.Idle && _shown == BucketView.Hidden) return;
+            if (_duty.NativeExecutionOwned && BorrowedDutyProgress.IsDeliveryPhase(_duty.Phase)) _audio.Responding();
             var view = BucketDisplay.For(_duty.Phase, _duty.NativeExecutionOwned && _duty.CarriesBucket,
                 !_mortal.Dead && !_mortal.ShouldDie, _carrier.IsCarrying, _duty.WaterStock == 1);
             var previous = _shown;

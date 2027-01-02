@@ -1,4 +1,6 @@
 using System.IO;
+using Timberborn.HazardousWeatherSystem;
+using Timberborn.WeatherSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
@@ -13,16 +15,22 @@ public sealed class FireMusic : IUpdatableSingleton, IUnloadableSingleton
     private readonly FireAudio _fires;
     private readonly SpeedManager _speed;
 
+    private readonly WeatherService _weather;
+    private readonly HazardousWeatherService _hazard;
+    private float _response;
     private bool _disabled;
     private Task<ScoreFiles>? _loading;
     private ScorePlayer? _player;
     private readonly FireScore _score = new();
 
-    public FireMusic(TimberbornFireRuntime runtime, FireAudio fires, SpeedManager speed)
+    public FireMusic(TimberbornFireRuntime runtime, FireAudio fires, SpeedManager speed,
+        WeatherService weather, HazardousWeatherService hazard)
     {
         _runtime = runtime;
         _fires = fires;
         _speed = speed;
+        _weather = weather;
+        _hazard = hazard;
     }
 
     public void UpdateSingleton()
@@ -37,7 +45,20 @@ public sealed class FireMusic : IUpdatableSingleton, IUnloadableSingleton
             if (paused) return;
             float seconds = Math.Clamp(Time.unscaledDeltaTime, 0, .1f);
             bool sting = _score.Advance(_fires.ActiveCells, _runtime.TakeScoreEvents(), seconds);
-            _player.Update(_score.Current, sting, seconds);
+            _response = _fires.TakeResponse() ? 2.5f : Math.Max(0, _response - seconds);
+            var colors = _response > 0 ? ScoreColor.Crew : ScoreColor.Clear;
+            if (_score.Current != Passage.Silent)
+            {
+                if (_weather.IsHazardousWeather)
+                    colors |= _hazard.CurrentCycleHazardousWeather?.Id switch
+                    {
+                        "DroughtWeather" => ScoreColor.Drought,
+                        "BadtideWeather" => ScoreColor.Badtide,
+                        _ => ScoreColor.Clear
+                    };
+                if (_runtime.ReadTaintedAshSoilCandidates().Count > 0) colors |= ScoreColor.Tainted;
+            }
+            _player.Update(_score.Current, colors, sting, seconds);
             if (_player.FinishedRelief) _score.FinishRelief();
         }
         catch (Exception error)
@@ -52,7 +73,8 @@ public sealed class FireMusic : IUpdatableSingleton, IUnloadableSingleton
         if (_loading == null)
         {
             string? root = WildfireBundles.ActiveDirectory;
-            if (root == null || !(File.Exists(Path.Combine(root, "Music", "spark.wav")) ||
+            if (root == null) return null;
+            if (!(File.Exists(Path.Combine(root, "Music", "spark.wav")) ||
                                   File.Exists(Path.Combine(root, "Music", "theme.wav"))))
             {
                 _disabled = true;
@@ -68,7 +90,9 @@ public sealed class FireMusic : IUpdatableSingleton, IUnloadableSingleton
         var group = UnityEngine.Resources.FindObjectsOfTypeAll<AudioMixer>()
             .SelectMany(m => m.FindMatchingGroups("Music_Game")).FirstOrDefault(g => g.name == "Music_Game");
         if (!native || !group) throw new InvalidOperationException("Game music unavailable.");
-        return new ScorePlayer(native, group, files);
+        var player = new ScorePlayer(native, group, files);
+        Debug.Log("wildfire_music ready layered=" + (files.Layers != null));
+        return player;
     }
 
     public void Unload()

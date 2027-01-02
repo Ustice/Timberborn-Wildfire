@@ -61,7 +61,12 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
         try
         {
             _visibility?.Observe(_warden && _warden.WearingGear);
-            if (_visibility?.Visible == true) _sprayer?.Update(_warden, _speed.CurrentSpeed, _audio);
+            if (_visibility?.Visible == true)
+            {
+                if (_warden.Phase is WardenPhase.Fetching or WardenPhase.Approaching or
+                    WardenPhase.Applying or WardenPhase.AwaitingApplication) _audio.Responding();
+                _sprayer?.Update(_warden, _speed.CurrentSpeed, _audio);
+            }
             else _sprayer?.Reset();
         }
         catch (Exception error)

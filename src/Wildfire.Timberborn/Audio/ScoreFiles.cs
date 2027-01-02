@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.Audio;
 
 // Read aligned stereo PCM16 sections off the main thread. Original sketches
 // still use a single file with four ten-second cuts and a coda.
-internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
+internal sealed record ScoreFiles(float[][] Sections, float[]? Accident, ScoreLayers? Layers = null)
 {
     internal const int Rate = 48000;
     internal const int Channels = 2;
@@ -28,10 +28,11 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
             using var theme = File.OpenRead(Path.Combine(folder, "theme.wav"));
             sections = ReadWave(theme, WaveKind.Sketch);
         }
+        var layers = ScoreLayers.Load(folder);
         string name = Path.Combine(folder, "accident.wav");
-        if (!File.Exists(name)) return new(sections, null);
+        if (!File.Exists(name)) return new(sections, null, layers);
         using var cue = File.OpenRead(name);
-        return new(sections, ReadWave(cue, WaveKind.Cue)[0]);
+        return new(sections, ReadWave(cue, WaveKind.Cue)[0], layers);
     }
 
     internal enum WaveKind { Sketch, Cue, Passage }
@@ -68,11 +69,23 @@ internal sealed record ScoreFiles(float[][] Sections, float[]? Accident)
         int maximum = (kind == WaveKind.Cue ? 8 : 60) * SamplesPerSecond;
         if (remaining < minimum || remaining > maximum) throw new InvalidDataException("Unexpected score length.");
         var sections = new float[theme ? 5 : 1][];
+        var block = new byte[32768];
         for (int i = 0; i < sections.Length; ++i)
         {
             int count = i == sections.Length - 1 ? remaining : 10 * SamplesPerSecond;
             var samples = sections[i] = new float[count];
-            for (int j = 0; j < count; ++j) samples[j] = reader.ReadInt16() / 32768f;
+            for (int start = 0; start < count;)
+            {
+                int bytes = Math.Min(block.Length, 2 * (count - start));
+                for (int read = 0; read < bytes;)
+                {
+                    int n = reader.Read(block, read, bytes - read);
+                    if (n == 0) throw new EndOfStreamException();
+                    read += n;
+                }
+                for (int j = 0; j < bytes; j += 2)
+                    samples[start++] = (short)(block[j] | block[j + 1] << 8) / 32768f;
+            }
             remaining -= count;
             if (kind == WaveKind.Passage) continue;
             // A very short taper at each edge prevents waveform discontinuities on repeat.
